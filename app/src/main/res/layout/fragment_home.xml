@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/transparent"
-    tools:context=".HomeFragment">
+    tools:context=".ui.fragments.HomeFragment">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"
@@ -155,49 +155,67 @@
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/searchBarCard"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginBottom="4dp"
-            android:layout_marginTop="4dp"
+            android:layout_height="42dp"
             android:layout_marginHorizontal="10dp"
-            android:layout_gravity="center"
-            app:cardBackgroundColor="@android:color/transparent"
-            app:cardCornerRadius="10dp"
+            android:layout_marginBottom="5dp"
+            android:layout_weight="1"
+            app:cardBackgroundColor="#F8F9FA"
+            app:cardCornerRadius="21dp"
             app:cardElevation="0dp"
-            app:strokeWidth="0dp">
+            app:strokeColor="#E0E0E0"
+            app:strokeWidth="1dp">
 
             <LinearLayout
+                android:id="@+id/search"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="@color/transparent"
-                android:orientation="horizontal">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp">
 
-                <LinearLayout
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/ic_search"
+                    app:tint="#757575"
+                    android:contentDescription="Search Icon" />
+
+                <TextView
+                    android:id="@+id/searchEditText"
                     android:layout_width="0dp"
-                    android:layout_weight="15"
                     android:layout_height="match_parent"
-                    android:background="@drawable/gradient2"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent"
+                    android:text="Search products..."
                     android:gravity="center_vertical"
-                    android:paddingHorizontal="12dp">
+                    android:maxLines="1"
+                    android:textColor="#000000"
+                    android:textSize="14sp" />
 
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_search"
-                        android:contentDescription="Search Icon"
-                        app:tint="@color/black" />
+                <!-- Clear Search Button -->
+                <ImageView
+                    android:id="@+id/btnClearSearch"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="4dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_close"
+                    app:tint="#757575"
+                    android:visibility="gone"
+                    android:contentDescription="Clear Search" />
 
-                    <TextView
-                        android:id="@+id/search"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginStart="12dp"
-                        android:text="Search for Products, Brands and More"
-                        android:textColor="@color/black"
-                        android:maxLines="1"
-                        android:ellipsize="end"
-                        android:textSize="14sp" />
-                </LinearLayout>
+                <!-- Microphone Button -->
+                <ImageView
+                    android:id="@+id/btnMic"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="6dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_mic"
+                    app:tint="#757575"
+                    android:contentDescription="Voice Search" />
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

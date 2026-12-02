@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:orientation="horizontal"
     android:background="@android:color/white"
-    tools:context=".CategoriesFragment">
+    tools:context=".ui.fragments.CategoriesFragment">
 
     <!-- Left Side: Vertical Category List -->
     <androidx.recyclerview.widget.RecyclerView

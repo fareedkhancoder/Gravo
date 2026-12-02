@@ -1,0 +1,4 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@android:color/transparent" android:strokeColor="@color/gravo_account_green" android:strokeWidth="2.1" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M5,8 H19 L20.2,20 H3.8 Z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="@color/gravo_account_green" android:strokeWidth="2.1" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M8,9 V6.5 C8,4.6 9.6,3 12,3 C14.4,3 16,4.6 16,6.5 V9" />
+</vector>

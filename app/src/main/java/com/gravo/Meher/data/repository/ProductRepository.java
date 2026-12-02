@@ -23,25 +23,25 @@ import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.firestore.Source;
-import com.gravo.Meher.Address;
-import com.gravo.Meher.Banner;
-import com.gravo.Meher.CartItem;
-import com.gravo.Meher.Category;
-import com.gravo.Meher.DeliveryCharge;
-import com.gravo.Meher.Product;
-import com.gravo.Meher.local.AddressDao;
-import com.gravo.Meher.local.AddressEntity;
-import com.gravo.Meher.local.AppDatabase;
-import com.gravo.Meher.local.CategoryDao;
-import com.gravo.Meher.local.CategoryEntity;
-import com.gravo.Meher.local.ClickDao;
-import com.gravo.Meher.local.ProductConverters;
-import com.gravo.Meher.local.ProductDao;
-import com.gravo.Meher.local.ProductEntity;
-import com.gravo.Meher.local.ProductClickCount;
-import com.gravo.Meher.local.ProductTimeSpendSum;
-import com.gravo.Meher.local.TimeSpendEntity;
-import com.gravo.Meher.local.LocalCartManager;
+import com.gravo.Meher.models.Address;
+import com.gravo.Meher.models.Banner;
+import com.gravo.Meher.models.CartItem;
+import com.gravo.Meher.models.Category;
+import com.gravo.Meher.models.DeliveryCharge;
+import com.gravo.Meher.models.Product;
+import com.gravo.Meher.data.local.AddressDao;
+import com.gravo.Meher.data.local.AddressEntity;
+import com.gravo.Meher.data.local.AppDatabase;
+import com.gravo.Meher.data.local.CategoryDao;
+import com.gravo.Meher.data.local.CategoryEntity;
+import com.gravo.Meher.data.local.ClickDao;
+import com.gravo.Meher.data.local.ProductConverters;
+import com.gravo.Meher.data.local.ProductDao;
+import com.gravo.Meher.data.local.ProductEntity;
+import com.gravo.Meher.data.local.ProductClickCount;
+import com.gravo.Meher.models.ProductTimeSpendSum;
+import com.gravo.Meher.data.local.TimeSpendEntity;
+import com.gravo.Meher.data.local.LocalCartManager;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,10 +51,12 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ProductRepository {
 
     private static final String TAG = "ProductRepository";
+    private static final AtomicBoolean CLICK_SYNC_IN_PROGRESS = new AtomicBoolean(false);
 
     // 5-Day Access TTL (5 * 24 * 60 * 60 * 1000 ms)
     public static final long FIVE_DAYS_MS = 5L * 24L * 60L * 60L * 1000L;
@@ -387,6 +389,42 @@ public class ProductRepository {
         });
     }
 
+    /** Server-authoritative default used by customer entry and startup eligibility checks. */
+    public void getDefaultAddressFromServer(String userId, DefaultAddressCallback callback) {
+        if (userId == null || userId.trim().isEmpty()) {
+            mainHandler.post(() -> callback.onFailure(new IllegalArgumentException("Invalid user ID")));
+            return;
+        }
+        db.collection("users").document(userId).collection("addresses")
+                .get(Source.SERVER)
+                .addOnSuccessListener(snapshot -> {
+                    for (QueryDocumentSnapshot doc : snapshot) {
+                        if (!Boolean.TRUE.equals(doc.getBoolean("default"))) continue;
+                        Address address = new Address();
+                        address.setAddressId(doc.getId());
+                        address.setFullName(doc.getString("fullName"));
+                        address.setPhone(doc.getString("phone"));
+                        address.setAlternatePhone(doc.getString("alternatePhone"));
+                        address.setHouseNo(doc.getString("houseNo"));
+                        address.setStreet(doc.getString("street"));
+                        address.setLandmark(doc.getString("landmark"));
+                        address.setCity(doc.getString("city"));
+                        address.setState(doc.getString("state"));
+                        address.setPincode(doc.getString("pincode"));
+                        address.setType(doc.getString("type"));
+                        address.setDefault(true);
+                        Double latitude = doc.getDouble("latitude");
+                        Double longitude = doc.getDouble("longitude");
+                        address.setLatitude(latitude == null ? 0 : latitude);
+                        address.setLongitude(longitude == null ? 0 : longitude);
+                        mainHandler.post(() -> callback.onAddressFound(address));
+                        return;
+                    }
+                    mainHandler.post(callback::onAddressNotFound);
+                })
+                .addOnFailureListener(error -> mainHandler.post(() -> callback.onFailure(error)));
+    }
+
     /**
      * One-time fetch: Local DB me default address missing hone par hi chalega
      */
@@ -454,45 +492,117 @@ public class ProductRepository {
         });
     }
 
-    public void syncProductClickCounts(ClickSyncCallback callback) {
+    public void syncPendingProductClicks() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || !CLICK_SYNC_IN_PROGRESS.compareAndSet(false, true)) return;
+
         executor.execute(() -> {
-            List<ProductClickCount> pending = clickDao.getClickCounts();
-            if (pending.isEmpty()) {
-                mainHandler.post(callback::onComplete);
+            List<ProductClickCount> pending;
+            try {
+                pending = clickDao.getClickCounts();
+                if (pending.isEmpty()) {
+                    CLICK_SYNC_IN_PROGRESS.set(false);
+                    return;
+                }
+            } catch (RuntimeException error) {
+                finishClickSync(error);
                 return;
             }
-            Map<String, Object> increments = new HashMap<>();
-            for (ProductClickCount count : pending) {
-                increments.put(count.productId, count.clickCount);
-            }
-            db.collection("analytics").document("analytics").get()
-                    .continueWithTask(task -> {
-                        if (!task.isSuccessful()) {
-                            throw task.getException() == null
-                                    ? new IllegalStateException("Analytics read failed")
-                                    : task.getException();
+
+            getDefaultAddress(user.getUid(), new DefaultAddressCallback() {
+                @Override
+                public void onAddressFound(Address address) {
+                    String pincode = address == null || address.getPincode() == null
+                            ? "" : address.getPincode().trim();
+                    if (!pincode.matches("[0-9]{6}")) {
+                        finishClickSync(new IllegalStateException(
+                                "A valid default-address pincode is required to sync product clicks"));
+                        return;
+                    }
+                    syncProductClickCountsForPincode(pincode, pending, new ClickSyncCallback() {
+                        @Override
+                        public void onComplete() {
+                            finishClickSync(null);
                         }
-                        Map<String, Object> existing = new HashMap<>();
-                        Object value = task.getResult().get("productIds");
-                        if (value instanceof Map) existing.putAll((Map<String, Object>) value);
-                        for (Map.Entry<String, Object> entry : increments.entrySet()) {
-                            existing.put(entry.getKey(),
-                                    numberValue(existing.get(entry.getKey()))
-                                            + numberValue(entry.getValue()));
+
+                        @Override
+                        public void onFailure(Exception error) {
+                            finishClickSync(error);
                         }
-                        return db.collection("analytics").document("analytics")
-                                .set(Collections.singletonMap("productIds", existing),
-                                        SetOptions.merge());
-                    })
-                    .addOnSuccessListener(unused -> executor.execute(() -> {
-                        for (ProductClickCount count : pending) {
-                            clickDao.decrementClickCount(count.productId, count.clickCount);
-                            clickDao.deleteIfEmpty(count.productId);
-                        }
-                        mainHandler.post(callback::onComplete);
-                    }))
-                    .addOnFailureListener(error -> mainHandler.post(() -> callback.onFailure(error)));
+                    });
+                }
+
+                @Override
+                public void onAddressNotFound() {
+                    finishClickSync(new IllegalStateException(
+                            "A default address is required to sync product clicks"));
+                }
+
+                @Override
+                public void onFailure(Exception error) {
+                    finishClickSync(error);
+                }
+            });
         });
+    }
+
+    @SuppressWarnings("unchecked")
+    private void syncProductClickCountsForPincode(String pincode, List<ProductClickCount> pending,
+                                                   ClickSyncCallback callback) {
+        DocumentReference pincodeAnalytics = db.collection("analytics")
+                .document("pincode-" + pincode);
+        db.runTransaction(transaction -> {
+            DocumentSnapshot snapshot = transaction.get(pincodeAnalytics);
+            if (!snapshot.exists()) {
+                throw new IllegalStateException("Pincode analytics document does not exist");
+            }
+            Map<String, Object> existing = new HashMap<>();
+            Object existingProducts = snapshot.get("productIds");
+            Object accidentalProducts = snapshot.get("productsIds");
+            if (existingProducts instanceof Map) {
+                existing.putAll((Map<String, Object>) existingProducts);
+            }
+            if (accidentalProducts instanceof Map) {
+                for (Map.Entry<String, Object> entry
+                        : ((Map<String, Object>) accidentalProducts).entrySet()) {
+                    if (numberValue(entry.getValue()) > numberValue(existing.get(entry.getKey()))) {
+                        existing.put(entry.getKey(), entry.getValue());
+                    }
+                }
+            }
+            for (ProductClickCount count : pending) {
+                existing.put(count.productId,
+                        numberValue(existing.get(count.productId)) + count.clickCount);
+            }
+            Map<String, Object> updates = new HashMap<>();
+            updates.put("productIds", existing);
+            if (snapshot.contains("productsIds")) {
+                updates.put("productsIds", FieldValue.delete());
+            }
+            transaction.update(pincodeAnalytics, updates);
+            return null;
+        }).addOnSuccessListener(unused -> executor.execute(() -> {
+            try {
+                AppDatabase.getInstance(context).runInTransaction(() -> {
+                    for (ProductClickCount count : pending) {
+                        clickDao.decrementClickCount(count.productId, count.clickCount);
+                        clickDao.deleteIfEmpty(count.productId);
+                    }
+                });
+            } catch (RuntimeException error) {
+                mainHandler.post(() -> callback.onFailure(error));
+                return;
+            }
+            mainHandler.post(callback::onComplete);
+        })).addOnFailureListener(error ->
+                mainHandler.post(() -> callback.onFailure(error)));
+    }
+
+    private void finishClickSync(Exception error) {
+        CLICK_SYNC_IN_PROGRESS.set(false);
+        if (error != null) {
+            Log.e(TAG, "Failed to sync product clicks", error);
+        }
     }
     // ==================== TIME SPEND BASED PRODUCTS ====================
 
@@ -637,7 +747,7 @@ public class ProductRepository {
 
     public void searchProducts(List<String> keywords, ProductsCallback callback) {
         if (keywords == null || keywords.isEmpty()) {
-            callback.onSuccess(Collections.emptyList());
+            mainHandler.post(() -> callback.onSuccess(Collections.emptyList()));
             return;
         }
         String cacheKey = joinKeywords(keywords);
@@ -661,10 +771,28 @@ public class ProductRepository {
                         product.setProductId(document.getId());
                         remote.add(product);
                     }
-                    saveProducts(remote, products -> {
-                        recentSearches.put(cacheKey, new SearchCacheEntry(System.currentTimeMillis(), products));
-                        mainHandler.post(() -> callback.onSuccess(products));
-                    });
+                    if (!remote.isEmpty()) {
+                        saveProducts(remote, products -> {
+                            recentSearches.put(cacheKey, new SearchCacheEntry(System.currentTimeMillis(), products));
+                            mainHandler.post(() -> callback.onSuccess(products));
+                        });
+                    } else {
+                        db.collection("products").whereEqualTo("isActive", true).limit(50).get()
+                                .addOnSuccessListener(allSnapshot -> {
+                                    List<Product> fallbackProducts = new ArrayList<>();
+                                    for (QueryDocumentSnapshot doc : allSnapshot) {
+                                        Product product = doc.toObject(Product.class);
+                                        product.setProductId(doc.getId());
+                                        fallbackProducts.add(product);
+                                    }
+                                    saveProducts(fallbackProducts, products -> {
+                                        List<Product> matched = filterProductsLocally(keywords, products);
+                                        recentSearches.put(cacheKey, new SearchCacheEntry(System.currentTimeMillis(), matched));
+                                        mainHandler.post(() -> callback.onSuccess(matched));
+                                    });
+                                })
+                                .addOnFailureListener(error -> mainHandler.post(() -> callback.onFailure(error)));
+                    }
                 }).addOnFailureListener(error -> mainHandler.post(() -> callback.onFailure(error)));
     }
 
@@ -702,17 +830,48 @@ public class ProductRepository {
     private List<Product> findLocalMatches(List<String> keywords, List<ProductEntity> entities) {
         List<Product> matches = new ArrayList<>();
         for (ProductEntity entity : entities) {
-            List<String> tags = ProductConverters.toStrings(entity.tagsLowercaseJson);
-            boolean matchesAny = false;
-            for (String keyword : keywords) {
-                if (tags.contains(keyword)) {
-                    matchesAny = true;
-                    break;
-                }
+            if (!entity.isActive) continue;
+            if (isProductMatchingKeywords(entity.name, entity.brand, entity.description,
+                    ProductConverters.toStrings(entity.tagsLowercaseJson), keywords)) {
+                matches.add(ProductMapper.toProduct(entity));
             }
-            if (matchesAny) matches.add(ProductMapper.toProduct(entity));
         }
         return matches;
+    }
+
+    private List<Product> filterProductsLocally(List<String> keywords, List<Product> products) {
+        List<Product> matches = new ArrayList<>();
+        for (Product product : products) {
+            if (!product.isActive()) continue;
+            if (isProductMatchingKeywords(product.getName(), product.getBrand(),
+                    product.getDescription(), product.getTagsLowercase(), keywords)) {
+                matches.add(product);
+            }
+        }
+        return matches;
+    }
+
+    private boolean isProductMatchingKeywords(String name, String brand, String description,
+                                                List<String> tags, List<String> keywords) {
+        String n = name != null ? name.toLowerCase(java.util.Locale.ROOT) : "";
+        String b = brand != null ? brand.toLowerCase(java.util.Locale.ROOT) : "";
+        String d = description != null ? description.toLowerCase(java.util.Locale.ROOT) : "";
+
+        for (String keyword : keywords) {
+            if (keyword == null || keyword.trim().isEmpty()) continue;
+            String kw = keyword.toLowerCase(java.util.Locale.ROOT).trim();
+            if (n.contains(kw) || b.contains(kw) || d.contains(kw)) {
+                return true;
+            }
+            if (tags != null) {
+                for (String tag : tags) {
+                    if (tag != null && tag.toLowerCase(java.util.Locale.ROOT).contains(kw)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private List<Product> toProducts(List<ProductEntity> entities) {
@@ -937,7 +1096,7 @@ public class ProductRepository {
         db.collection("analytics").document(documentId).get()
                 .addOnSuccessListener(documentSnapshot -> {
                     if (documentSnapshot.exists()
-                            && !Boolean.FALSE.equals(documentSnapshot.getBoolean("isServiceable"))) {
+                            && Boolean.TRUE.equals(documentSnapshot.getBoolean("isServiceable"))) {
                         mainHandler.post(callback::onServiceable);
                     } else {
                         mainHandler.post(() -> callback.onNotServiceable("We are not servicing yet here"));

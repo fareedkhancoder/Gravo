@@ -3,26 +3,161 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F1F3F6"
-    tools:context=".MyOrdersActivity">
+    android:background="@color/gravo_green"
+    tools:context=".ui.activities.MyOrdersActivity">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbarMyOrders"
+    <!-- GRAVO TOOLBAR -->
+    <!-- Fixed toolbar -->
+    <LinearLayout
+        android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        app:title="My Orders"
-        app:navigationIcon="@drawable/ic_arrow_back"
-        android:background="?attr/colorSurface"
-        android:elevation="4dp"/>
+        android:layout_height="56dp"
+        android:background="@color/gravo_green"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="16dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/ordersRecyclerView"
+        <ImageView
+            android:id="@+id/btnBack"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="TODO"
+            android:layout_marginStart="5dp"
+            android:src="@drawable/ic_arrow_back"/>
+
+
+        <TextView
+            android:id="@+id/tvToolbarTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:text="Orders"
+            android:textColor="#17191C"
+            android:textSize="18sp" />
+    </LinearLayout>
+
+    <!-- MAIN CONTENT -->
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:padding="8dp"
-        tools:listitem="@layout/item_order"/>
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/gravo_background">
+
+        <!-- ORDERS LIST -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/ordersRecyclerView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingStart="16dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="24dp"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            tools:listitem="@layout/item_order_redesigned"/>
+
+        <!-- LOADING -->
+        <ProgressBar
+            android:id="@+id/ordersLoading"
+            style="?android:attr/progressBarStyle"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="center"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/gravo_green"
+            android:visibility="gone"/>
+
+        <!-- EMPTY STATE -->
+        <LinearLayout
+            android:id="@+id/ordersEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="32dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:src="@drawable/ic_bag"
+                android:alpha="0.65"
+                app:tint="@color/gravo_green"
+                android:contentDescription="No orders"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="22dp"
+                android:text="No orders yet"
+                android:textColor="@color/gravo_text_dark"
+                android:textSize="20sp"
+                android:textStyle="bold"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="Your Gravo purchases will appear here.\nStart shopping and your orders will show up here."
+                android:textColor="@color/gravo_subtitle"
+                android:textSize="14sp"
+                android:lineSpacingExtra="3dp"/>
+
+        </LinearLayout>
+
+        <!-- ERROR STATE -->
+        <LinearLayout
+            android:id="@+id/ordersError"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="32dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:src="@drawable/ic_info"
+                android:contentDescription="Error"
+                app:tint="@color/gravo_subtitle" />
+
+            <TextView
+                android:id="@+id/ordersErrorMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:gravity="center"
+                android:textColor="@color/gravo_text_dark"
+                android:textSize="15sp"
+                tools:text="Unable to load your orders. Please check your internet connection."/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/ordersRetry"
+                android:layout_width="wrap_content"
+                android:layout_height="46dp"
+                android:layout_marginTop="20dp"
+                android:text="Try Again"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/gravo_green"
+                app:cornerRadius="12dp"
+                app:elevation="0dp"/>
+
+        </LinearLayout>
+
+    </FrameLayout>
 
 </LinearLayout>

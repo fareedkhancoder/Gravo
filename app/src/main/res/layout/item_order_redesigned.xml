@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingTop="18dp"
+    android:paddingBottom="16dp"
+    android:background="@color/gravo_surface">
+
+    <!-- ORDER HEADER -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvOrderCardId"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/gravo_text_dark"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                tools:text="Order #A1B2C3D4"/>
+
+            <TextView
+                android:id="@+id/tvOrderCardDate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:textColor="@color/gravo_subtitle"
+                android:textSize="12sp"
+                tools:text="21 Aug 2025, 04:15 PM"/>
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvOrderCardStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_order_status"
+            android:paddingHorizontal="11dp"
+            android:paddingVertical="6dp"
+            android:textColor="@color/gravo_green_dark"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            tools:text="DELIVERED"/>
+
+    </LinearLayout>
+
+    <!-- ORDER STATUS MESSAGE -->
+    <TextView
+        android:id="@+id/tvOrderCardStatusMessage"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:textColor="@color/gravo_text_dark"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        tools:text="Your order has been delivered successfully"/>
+
+    <!-- PRODUCT SUMMARY -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/ivOrderOne"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_order_image"
+            android:clipToOutline="true"
+            android:contentDescription="Product image"
+            android:scaleType="centerCrop"
+            android:visibility="gone"/>
+
+        <ImageView
+            android:id="@+id/ivOrderTwo"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginStart="7dp"
+            android:background="@drawable/bg_order_image"
+            android:clipToOutline="true"
+            android:contentDescription="Product image"
+            android:scaleType="centerCrop"
+            android:visibility="gone"/>
+
+        <ImageView
+            android:id="@+id/ivOrderThree"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginStart="7dp"
+            android:background="@drawable/bg_order_image"
+            android:clipToOutline="true"
+            android:contentDescription="Product image"
+            android:scaleType="centerCrop"
+            android:visibility="gone"/>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvOrderCardItems"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/gravo_text_dark"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                tools:text="3 products"/>
+
+            <TextView
+                android:id="@+id/tvOrderCardTotal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:textColor="@color/gravo_green_dark"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                tools:text="₹548.00"/>
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- ORDER INFORMATION -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="15dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tvOrderCardPayment"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/gravo_subtitle"
+            android:textSize="12sp"
+            tools:text="Payment  •  COD  •  PAID"/>
+
+        <TextView
+            android:id="@+id/tvOrderCardDelivery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/gravo_subtitle"
+            android:textSize="12sp"
+            tools:text="Delivery  •  NORMAL"/>
+
+    </LinearLayout>
+
+    <!-- REVIEW PANEL -->
+    <LinearLayout
+        android:id="@+id/orderReviewPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:background="@drawable/bg_order_review"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvOrderCardReviewSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/gravo_green_dark"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            tools:text="2 products awaiting review"/>
+
+    </LinearLayout>
+
+    <!-- RATE & REVIEW BUTTON -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnOrderCardAction"
+        android:layout_width="wrap_content"
+        android:layout_height="44dp"
+        android:layout_marginTop="16dp"
+        android:text="Rate &amp; Review"
+        android:textAllCaps="false"
+        android:textColor="@color/gravo_green_dark"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:visibility="visible"
+        app:backgroundTint="@color/gravo_surface"
+        app:cornerRadius="10dp"
+        app:strokeColor="@color/gravo_green"
+        app:strokeWidth="1dp"
+        app:elevation="0dp"/>
+
+    <!-- BOTTOM SEPARATOR -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="18dp"
+        android:background="@color/gravo_cart_border"/>
+
+</LinearLayout>

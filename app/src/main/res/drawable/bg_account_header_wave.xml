@@ -1,0 +1,32 @@
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="414dp"
+    android:height="82dp"
+    android:viewportWidth="414"
+    android:viewportHeight="82">
+
+    <!-- Main green background -->
+    <path
+        android:fillColor="@color/gravo_green"
+        android:pathData="
+            M0,0
+            H414
+            V43
+            C350,58 292,64 220,56
+            C145,48 87,48 0,64
+            Z" />
+
+    <!-- Subtle lime wave accent -->
+    <path
+        android:fillColor="#A8E6A0"
+        android:fillAlpha="0.85"
+        android:pathData="
+            M0,64
+            C87,48 145,48 220,56
+            C292,64 350,58 414,43
+            V51
+            C350,67 292,73 220,65
+            C145,57 87,57 0,73
+            Z" />
+
+</vector>

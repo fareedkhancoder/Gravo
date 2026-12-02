@@ -309,7 +309,7 @@
             android:minWidth="48dp"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
-            android:text="Privacy Policy"
+            android:text="@string/privacy_policy"
             android:textColor="@color/gravo_green"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -334,7 +334,7 @@
             android:minWidth="48dp"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
-            android:text="Terms &amp; Conditions"
+            android:text="@string/terms_of_use"
             android:textColor="@color/gravo_green"
             android:textSize="13sp"
             android:textStyle="bold" />

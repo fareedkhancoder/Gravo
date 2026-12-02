@@ -6,21 +6,47 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#1E88E5"
-    tools:context=".AddEditAddressActivity">
+    android:background="@color/gravo_green"
+    tools:context=".ui.activities.AddEditAddressActivity">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbarAddEditAddress"
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="#1E88E5"
+        android:background="@color/gravo_green"
         android:elevation="0dp"
         app:navigationIcon="@drawable/ic_arrow_back"
         app:navigationIconTint="#FFFFFF"
-        app:title="Add delivery address"
+        app:title="Add Delivery Address"
         app:titleTextColor="#FFFFFF"
         app:titleTextAppearance="@style/ToolbarTitleStyle"
-        app:contentInsetStartWithNavigation="56dp" />
+        app:contentInsetStartWithNavigation="56dp">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:gravity="center_vertical"
+            android:paddingEnd="16dp"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="Cart"
+                android:src="@drawable/ic_cart"
+                app:tint="@color/white" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="Gravo"
+                android:textColor="@color/white"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </com.google.android.material.appbar.MaterialToolbar>
 
     <ScrollView
         android:layout_width="match_parent"
@@ -51,7 +77,9 @@
                 app:boxStrokeColor="@color/field_stroke_color"
                 app:boxStrokeErrorColor="#E53935"
                 app:errorTextColor="#E53935"
-                app:hintTextColor="#9E9E9E">
+                app:hintTextColor="#9E9E9E"
+                app:startIconDrawable="@drawable/ic_account"
+                app:startIconTint="#757575">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/fullNameEditText"
@@ -68,13 +96,15 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:hint="Phone number (Required) *"
+                android:hint="Phone Number (Required) *"
                 app:boxCornerRadiusTopStart="8dp"
                 app:boxCornerRadiusTopEnd="8dp"
                 app:boxCornerRadiusBottomStart="8dp"
                 app:boxCornerRadiusBottomEnd="8dp"
                 app:boxStrokeColor="@color/field_stroke_color"
-                app:hintTextColor="#9E9E9E">
+                app:hintTextColor="#9E9E9E"
+                app:startIconDrawable="@drawable/ic_phone"
+                app:startIconTint="#757575">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/phoneEditText"
@@ -90,9 +120,10 @@
                 android:id="@+id/tvAddAlternatePhone"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="8dp"
                 android:text="+ Add Alternate Phone Number"
-                android:textColor="#1E88E5"
+                android:textColor="@color/gravo_green"
+                android:textStyle="bold"
                 android:textSize="13sp"
                 android:paddingVertical="4dp" />
 
@@ -110,6 +141,8 @@
                 app:boxCornerRadiusBottomEnd="8dp"
                 app:boxStrokeColor="@color/field_stroke_color"
                 app:hintTextColor="#9E9E9E"
+                app:startIconDrawable="@drawable/ic_phone"
+                app:startIconTint="#757575"
                 app:endIconMode="custom"
                 app:endIconDrawable="@drawable/ic_close"
                 app:endIconTint="#E53935">
@@ -145,7 +178,9 @@
                     app:boxCornerRadiusBottomStart="8dp"
                     app:boxCornerRadiusBottomEnd="8dp"
                     app:boxStrokeColor="@color/field_stroke_color"
-                    app:hintTextColor="#9E9E9E">
+                    app:hintTextColor="#9E9E9E"
+                    app:startIconDrawable="@drawable/ic_location"
+                    app:startIconTint="#757575">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/pincodeEditText"
@@ -160,17 +195,18 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnUseMyLocation"
                     android:layout_width="wrap_content"
-                    android:layout_height="48dp"
+                    android:layout_height="52dp"
                     android:text="Select on Map"
                     android:textSize="13sp"
-                    android:textColor="#FFFFFF"
-                    android:backgroundTint="#1E88E5"
+                    android:textColor="@color/gravo_green"
+                    android:backgroundTint="@color/discount_pill_bg"
                     app:cornerRadius="8dp"
                     app:icon="@drawable/ic_location"
-                    app:iconTint="#FFFFFF"
+                    app:iconTint="@color/gravo_green"
                     app:iconGravity="textStart"
                     app:iconPadding="6dp"
-                    android:paddingHorizontal="12dp" />
+                    android:paddingHorizontal="12dp"
+                    app:strokeWidth="0dp" />
             </LinearLayout>
 
             <FrameLayout
@@ -205,7 +241,7 @@
                     android:src="@drawable/outline_brightness_1_24"
                     app:backgroundTint="#FFFFFF"
                     app:fabSize="mini"
-                    app:tint="#1E88E5" />
+                    app:tint="@color/gravo_green" />
 
                 <TextView
                     android:id="@+id/tvSelectedAddress"
@@ -232,6 +268,7 @@
                 android:orientation="horizontal">
 
                 <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/stateLayout"
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -243,18 +280,20 @@
                     app:boxCornerRadiusBottomStart="8dp"
                     app:boxCornerRadiusBottomEnd="8dp"
                     app:boxStrokeColor="@color/field_stroke_color"
-                    app:hintTextColor="#9E9E9E">
+                    app:hintTextColor="#9E9E9E"
+                    app:startIconDrawable="@drawable/ic_categories"
+                    app:startIconTint="#757575">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/stateEditText"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Uttar Pradesh"
                         android:textSize="15sp"
                         android:paddingVertical="12dp" />
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/cityLayout"
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -265,8 +304,11 @@
                     app:boxCornerRadiusTopEnd="8dp"
                     app:boxCornerRadiusBottomStart="8dp"
                     app:boxCornerRadiusBottomEnd="8dp"
-                    app:boxStrokeColor="@color/field_stroke_color"
+                    app:boxStrokeColor="@color/gravo_green"
+                    app:boxStrokeWidth="2dp"
                     app:hintTextColor="#9E9E9E"
+                    app:startIconDrawable="@drawable/ic_categories"
+                    app:startIconTint="#757575"
                     app:endIconMode="custom"
                     app:endIconDrawable="@drawable/ic_search"
                     app:endIconTint="#757575">
@@ -275,7 +317,7 @@
                         android:id="@+id/cityEditText"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Bareilly"
+
                         android:textSize="15sp"
                         android:paddingVertical="12dp" />
                 </com.google.android.material.textfield.TextInputLayout>
@@ -287,13 +329,15 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:hint="House No., Building Name (Required) *"
+                android:hint="House No. (Required) *"
                 app:boxCornerRadiusTopStart="8dp"
                 app:boxCornerRadiusTopEnd="8dp"
                 app:boxCornerRadiusBottomStart="8dp"
                 app:boxCornerRadiusBottomEnd="8dp"
                 app:boxStrokeColor="@color/field_stroke_color"
-                app:hintTextColor="#9E9E9E">
+                app:hintTextColor="#9E9E9E"
+                app:startIconDrawable="@drawable/ic_home"
+                app:startIconTint="#757575">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/houseNoEditText"
@@ -310,13 +354,15 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:hint="Road name, Area, Colony (Required) *"
+                android:hint="Area / Colony (Required) *"
                 app:boxCornerRadiusTopStart="8dp"
                 app:boxCornerRadiusTopEnd="8dp"
                 app:boxCornerRadiusBottomStart="8dp"
                 app:boxCornerRadiusBottomEnd="8dp"
                 app:boxStrokeColor="@color/field_stroke_color"
                 app:hintTextColor="#9E9E9E"
+                app:startIconDrawable="@drawable/ic_location"
+                app:startIconTint="#757575"
                 app:endIconMode="custom"
                 app:endIconDrawable="@drawable/ic_search"
                 app:endIconTint="#757575">
@@ -340,9 +386,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
-                    android:text="Type of address"
-                    android:textColor="#424242"
-                    android:textSize="14sp" />
+                    android:text="Type of Address"
+                    android:textColor="#30364A"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -354,35 +401,37 @@
                         android:id="@+id/btnHome"
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="40dp"
+                        android:layout_height="44dp"
                         android:layout_marginEnd="12dp"
-                        android:paddingHorizontal="16dp"
-                        android:text="Home"
-                        android:textColor="#424242"
+                        android:paddingHorizontal="20dp"
+                        android:text="HOME"
+                        android:textColor="#30364A"
                         android:textSize="14sp"
-                        app:cornerRadius="20dp"
+                        android:textStyle="bold"
+                        app:cornerRadius="22dp"
                         app:icon="@drawable/ic_home"
                         app:iconGravity="textStart"
-                        app:iconPadding="6dp"
-                        app:iconTint="#424242"
-                        app:strokeColor="#BDBDBD"
+                        app:iconPadding="8dp"
+                        app:iconTint="#30364A"
+                        app:strokeColor="#CBD2DF"
                         app:strokeWidth="1dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnWork"
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:paddingHorizontal="16dp"
-                        android:text="Work"
-                        android:textColor="#424242"
+                        android:layout_height="44dp"
+                        android:paddingHorizontal="20dp"
+                        android:text="WORK"
+                        android:textColor="#30364A"
                         android:textSize="14sp"
-                        app:cornerRadius="20dp"
+                        android:textStyle="bold"
+                        app:cornerRadius="22dp"
                         app:icon="@drawable/ic_work"
                         app:iconGravity="textStart"
-                        app:iconPadding="6dp"
-                        app:iconTint="#424242"
-                        app:strokeColor="#BDBDBD"
+                        app:iconPadding="8dp"
+                        app:iconTint="#30364A"
+                        app:strokeColor="#CBD2DF"
                         app:strokeWidth="1dp" />
                 </LinearLayout>
             </LinearLayout>
@@ -390,14 +439,18 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/saveAddressButton"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="54dp"
                 android:layout_marginTop="28dp"
-                android:backgroundTint="#FF6D00"
+                android:backgroundTint="@color/gravo_green"
                 android:text="Save Address"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold"
-                app:cornerRadius="8dp" />
+                app:cornerRadius="8dp"
+                app:icon="@drawable/ic_status_complete"
+                app:iconTint="#FFFFFF"
+                app:iconGravity="textStart"
+                app:iconPadding="10dp" />
 
         </LinearLayout>
     </ScrollView>

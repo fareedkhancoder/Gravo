@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="fareed2" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="fareed2" parent="Theme.Material3.Light.NoActionBar">
         <item name="android:windowAnimationStyle">@style/fareed</item>
+    </style>
+
+    <style name="Theme.Gravo.Splash" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/fareed</item>
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:statusBarColor">@color/gravo_green</item>
+        <item name="android:navigationBarColor">@color/gravo_green</item>
     </style>
 
     <!-- Yeh animation ki style hai -->
@@ -28,6 +35,10 @@
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">8dp</item>
     </style>
+    <style name="ShapeAppearanceOverlay.Gravo.Circle" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
     <style name="Theme.Gravo.Welcome" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#008A45</item>
@@ -38,5 +49,9 @@
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/gravo_background</item>
+    </style>
+    <style name="RoundedLogoCorners">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item> <!-- Change 24dp to 50% for a full circle -->
     </style>
 </resources>

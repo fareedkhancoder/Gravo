@@ -4,96 +4,101 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/white">
+    android:background="@color/gravo_account_white">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/white">
+        android:background="@color/gravo_account_white">
 
-        <!-- Fixed Toolbar -->
+        <!-- Fixed green header. The vector contains the curved lower edge. -->
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/topBar"
             android:layout_width="0dp"
-            android:layout_height="52dp"
-            android:background="@drawable/bg_toolbar_white_with_line"
-            app:layout_constraintTop_toTopOf="parent"
+            android:layout_height="82dp"
+            android:background="@drawable/bg_account_header_wave"
+            app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent">
+            app:layout_constraintTop_toTopOf="parent">
 
             <TextView
+                android:id="@+id/tvAccountTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:text="Account"
-                android:textColor="@color/black"
-                android:textSize="16sp"
+                android:layout_marginStart="20dp"
+                android:includeFontPadding="false"
+                android:text="@string/gravo_account_title"
+                android:textColor="@color/gravo_account_white"
+                android:textSize="18sp"
                 android:textStyle="bold"
+                app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintBottom_toBottomOf="parent" />
+                app:layout_constraintVertical_bias="0.43" />
 
             <FrameLayout
                 android:id="@+id/notification"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:layout_marginEnd="12dp"
                 android:clickable="true"
+                android:contentDescription="@string/gravo_account_notifications"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
+                app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toStartOf="@id/btnMenu"
                 app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintBottom_toBottomOf="parent">
+                app:layout_constraintVertical_bias="0.43">
 
                 <ImageView
-                    android:layout_width="25dp"
-                    android:layout_height="25dp"
+                    android:layout_width="27dp"
+                    android:layout_height="27dp"
                     android:layout_gravity="center"
-                    android:contentDescription="Notifications"
-                    android:src="@drawable/bell"
-                    android:scaleType="centerInside" />
+                    android:contentDescription="@string/gravo_account_notifications"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_account_notification_white" />
 
-                <TextView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
+                <View
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
                     android:layout_gravity="top|end"
-                    android:background="@drawable/bg_badge"
-                    android:gravity="center"
-                    android:includeFontPadding="false"
-                    android:text="5"
-                    android:textColor="@android:color/white"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="4dp"
+                    android:layout_marginEnd="4dp"
+                    android:background="@drawable/bg_account_notification_dot" />
             </FrameLayout>
 
             <ImageView
                 android:id="@+id/btnMenu"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:layout_marginEnd="15dp"
-                android:contentDescription="More options"
-                android:src="@drawable/ic_menu"
-                app:tint="#111111"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_marginEnd="17dp"
+                android:clickable="true"
+                android:contentDescription="@string/gravo_account_menu"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_account_menu_white"
+                app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintBottom_toBottomOf="parent" />
+                app:layout_constraintVertical_bias="0.43" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
-        <!-- Scrollable Content -->
+        <!-- Starts part-way down the header so the profile card overlaps the wave. -->
         <androidx.core.widget.NestedScrollView
             android:id="@+id/accountScroll"
             android:layout_width="0dp"
             android:layout_height="0dp"
-            android:fillViewport="true"
+            android:layout_marginTop="54dp"
             android:clipToPadding="false"
+            android:fillViewport="true"
             android:overScrollMode="ifContentScrolls"
             android:scrollbars="vertical"
-            app:layout_constraintTop_toBottomOf="@id/topBar"
             app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent">
+            app:layout_constraintTop_toTopOf="parent">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -101,314 +106,442 @@
                 android:orientation="vertical"
                 android:paddingBottom="24dp">
 
-                <!-- Profile Block -->
-                <androidx.constraintlayout.widget.ConstraintLayout
-                    android:id="@+id/profileBlock"
+                <!-- Profile, contact details and shortcuts share one outer card. -->
+                <LinearLayout
+                    android:id="@+id/accountCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
-                    android:paddingTop="14dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="@drawable/bg_account_card"
+                    android:elevation="1dp"
+                    android:orientation="vertical"
+                    android:paddingStart="10dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="10dp"
                     android:paddingBottom="12dp">
 
-                    <FrameLayout
-                        android:id="@+id/avatarWrap"
-                        android:layout_width="70dp"
-                        android:layout_height="70dp"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent">
+                    <!-- Keep profileBlock and all original profile view IDs. -->
+                    <androidx.constraintlayout.widget.ConstraintLayout
+                        android:id="@+id/profileBlock"
+                        android:layout_width="match_parent"
+                        android:layout_height="84dp">
+
+                        <FrameLayout
+                            android:id="@+id/avatarWrap"
+                            android:layout_width="76dp"
+                            android:layout_height="76dp"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toTopOf="parent">
+
+                            <ImageView
+                                android:id="@+id/ivAvatar"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:background="@drawable/bg_account_avatar"
+                                android:clipToOutline="true"
+                                android:contentDescription="@string/gravo_account_profile_picture"
+                                android:padding="0dp"
+                                android:scaleType="centerCrop"
+                                app:srcCompat="@drawable/ic_account_avatar_placeholder" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:id="@+id/tvName"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:ellipsize="end"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:text="@string/gravo_account_name_fallback"
+                            android:textColor="@color/gravo_account_text"
+                            android:textSize="19sp"
+                            android:textStyle="bold"
+                            tools:text="Fareed Khan"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toEndOf="@id/avatarWrap"
+                            app:layout_constraintTop_toTopOf="@id/avatarWrap" />
+
+                        <LinearLayout
+                            android:id="@+id/stats"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:layout_marginTop="11dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toEndOf="@id/avatarWrap"
+                            app:layout_constraintTop_toBottomOf="@id/tvName">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <ImageView
+                                    android:layout_width="22dp"
+                                    android:layout_height="22dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ic_account_wallet_green" />
+
+                                <LinearLayout
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="8dp"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:id="@+id/tvLifetimeSpending"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:includeFontPadding="false"
+                                        android:text="₹ 0.00"
+                                        android:textColor="@color/gravo_account_text"
+                                        android:textSize="16sp"
+                                        android:textStyle="bold"
+                                        tools:text="₹ 3197.00" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="3dp"
+                                        android:includeFontPadding="false"
+                                        android:text="@string/gravo_account_lifetime_spending"
+                                        android:textColor="@color/gravo_account_muted"
+                                        android:textSize="11sp" />
+                                </LinearLayout>
+                            </LinearLayout>
+
+                            <View
+                                android:layout_width="1dp"
+                                android:layout_height="34dp"
+                                android:layout_marginStart="5dp"
+                                android:layout_marginEnd="9dp"
+                                android:background="@color/gravo_account_divider" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="0.82"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <ImageView
+                                    android:layout_width="22dp"
+                                    android:layout_height="22dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ic_account_bag_green" />
+
+                                <LinearLayout
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="8dp"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:id="@+id/tvLifetimeOrders"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:includeFontPadding="false"
+                                        android:text="0"
+                                        android:textColor="@color/gravo_account_text"
+                                        android:textSize="16sp"
+                                        android:textStyle="bold"
+                                        tools:text="1" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="3dp"
+                                        android:includeFontPadding="false"
+                                        android:text="@string/gravo_account_lifetime_orders"
+                                        android:textColor="@color/gravo_account_muted"
+                                        android:textSize="11sp" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
+                    </androidx.constraintlayout.widget.ConstraintLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="@color/gravo_account_divider" />
+
+                    <!-- Selected address row -->
+                    <LinearLayout
+                        android:id="@+id/bioBlock"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:minHeight="28dp"
+                        android:orientation="horizontal">
 
                         <ImageView
-                            android:id="@+id/ivAvatar"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:background="@drawable/bg_dialog_rounded"
-                            android:contentDescription="Profile picture"
-                            android:scaleType="centerCrop"
-                            app:srcCompat="@drawable/ic_account" />
-                    </FrameLayout>
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_marginStart="2dp"
+                            android:layout_marginEnd="12dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_account_location_green" />
 
-                    <TextView
-                        android:id="@+id/tvName"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:text="Fareed Khan"
-                        android:textColor="#111111"
-                        android:textSize="17sp"
-                        android:textStyle="bold"
-                        android:includeFontPadding="false"
-                        app:layout_constraintStart_toEndOf="@id/avatarWrap"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintTop_toTopOf="@id/avatarWrap" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:includeFontPadding="false"
+                            android:text="@string/gravo_account_selected_address"
+                            android:textColor="@color/gravo_account_text"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
 
-                    <LinearLayout
-                        android:id="@+id/stats"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:layout_marginTop="10dp"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        app:layout_constraintStart_toEndOf="@id/avatarWrap"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintTop_toBottomOf="@id/tvName">
-
-                        <LinearLayout
+                        <TextView
+                            android:id="@+id/tvBio"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="₹ 7078"
-                                android:textColor="#111111"
-                                android:textSize="15sp"
-                                android:textStyle="bold"
-                                android:includeFontPadding="false" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="3dp"
-                                android:text="Lifetime spending"
-                                android:textColor="#777777"
-                                android:textSize="11sp"
-                                android:maxLines="2"
-                                android:includeFontPadding="false" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="5"
-                                android:textColor="#111111"
-                                android:textSize="15sp"
-                                android:textStyle="bold"
-                                android:includeFontPadding="false" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="3dp"
-                                android:text="Lifetime orders"
-                                android:textColor="#777777"
-                                android:textSize="11sp"
-                                android:maxLines="2"
-                                android:includeFontPadding="false" />
-                        </LinearLayout>
-
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:text="@string/gravo_account_address_fallback"
+                            android:textColor="@color/gravo_account_body"
+                            android:textSize="13sp"
+                            tools:text="Sainthal Road, Sainthal - 243407" />
                     </LinearLayout>
 
-                </androidx.constraintlayout.widget.ConstraintLayout>
-
-                <!-- Selected Address -->
-                <LinearLayout
-                    android:id="@+id/bioBlock"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:paddingVertical="6dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Selected Address:"
-                        android:textColor="#555555"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvBio"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:layout_marginStart="5dp"
-                        android:text="molana ki dukan ke samne, sainthal, bareilly, Up"
-                        android:textColor="#555555"
-                        android:textSize="12sp"
-                        android:maxLines="2"
-                        android:ellipsize="end" />
-
-                </LinearLayout>
-
-                <!-- Contact Information -->
-                <LinearLayout
-                    android:id="@+id/Gmail"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/GmailText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Gmail: khanfareed01131@gmail.com"
-                        android:textColor="#333333"
-                        android:textSize="12sp"
-                        android:maxLines="2"
-                        android:ellipsize="end"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/PhoneText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="5dp"
-                        android:text="Phone No: +91 9876543210"
-                        android:textColor="#333333"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                </LinearLayout>
-
-                <!-- Primary Actions -->
-                <LinearLayout
-                    android:id="@+id/actionRow"
-                    android:layout_width="match_parent"
-                    android:layout_height="42dp"
-                    android:layout_marginHorizontal="16dp"
-                    android:layout_marginTop="16dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <TextView
-                        android:id="@+id/btnEdit"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:gravity="center"
-                        android:background="@drawable/bg_action"
-                        android:text="Track Orders"
-                        android:textColor="#111111"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        android:clickable="true"
-                        android:focusable="true" />
-
-                    <TextView
-                        android:id="@+id/btnShare"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:layout_marginStart="8dp"
-                        android:gravity="center"
-                        android:background="@drawable/bg_action"
-                        android:text="Edit Profile"
-                        android:textColor="#111111"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        android:clickable="true"
-                        android:focusable="true" />
-
-                </LinearLayout>
-
-                <!-- Secondary Actions -->
-                <FrameLayout
-                    android:id="@+id/tabs"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:layout_marginTop="12dp">
-
+                    <!-- Keep Gmail and its GmailText / PhoneText children for current bindings. -->
                     <LinearLayout
+                        android:id="@+id/Gmail"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
                         android:orientation="vertical">
 
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:paddingVertical="8dp">
+                            android:gravity="center_vertical"
+                            android:minHeight="27dp"
+                            android:orientation="horizontal">
 
-                            <LinearLayout
-                                android:id="@+id/address"
+                            <ImageView
+                                android:layout_width="22dp"
+                                android:layout_height="22dp"
+                                android:layout_marginStart="2dp"
+                                android:layout_marginEnd="12dp"
+                                android:contentDescription="@null"
+                                android:src="@drawable/ic_account_email_green" />
+
+                            <TextView
+                                android:id="@+id/GmailText"
                                 android:layout_width="0dp"
-                                android:layout_height="46dp"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:layout_marginEnd="4dp"
-                                android:background="@drawable/bg_action"
-                                android:gravity="center"
-                                android:orientation="horizontal"
-                                android:clickable="true"
-                                android:focusable="true">
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:text="Email: your@email.com"
+                                android:textColor="@color/gravo_account_text"
+                                android:textSize="13sp"
+                                tools:text="Email: khanfareed01131@gmail.com" />
+                        </LinearLayout>
 
-                                <ImageView
-                                    android:layout_width="21dp"
-                                    android:layout_height="21dp"
-                                    android:src="@drawable/ic_address"
-                                    android:contentDescription="Addresses" />
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:minHeight="27dp"
+                            android:orientation="horizontal">
 
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="6dp"
-                                    android:text="Addresses"
-                                    android:textColor="#111111"
-                                    android:textSize="11sp" />
-                            </LinearLayout>
+                            <ImageView
+                                android:layout_width="22dp"
+                                android:layout_height="22dp"
+                                android:layout_marginStart="2dp"
+                                android:layout_marginEnd="12dp"
+                                android:contentDescription="@null"
+                                android:src="@drawable/ic_account_phone_green" />
 
-                            <LinearLayout
+                            <TextView
+                                android:id="@+id/PhoneText"
                                 android:layout_width="0dp"
-                                android:layout_height="46dp"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:layout_marginStart="4dp"
-                                android:background="@drawable/bg_action"
-                                android:gravity="center"
-                                android:orientation="horizontal"
-                                android:clickable="true"
-                                android:focusable="true">
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="Phone No: --"
+                                android:textColor="@color/gravo_account_text"
+                                android:textSize="13sp"
+                                tools:text="Phone No: 9027958861" />
+                        </LinearLayout>
+                    </LinearLayout>
 
-                                <ImageView
-                                    android:layout_width="21dp"
-                                    android:layout_height="21dp"
-                                    android:src="@drawable/outline_cards_star_24"
-                                    android:contentDescription="Suggest us" />
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="11dp"
+                        android:background="@color/gravo_account_divider" />
 
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="6dp"
-                                    android:text="Suggest us"
-                                    android:textColor="#111111"
-                                    android:textSize="11sp" />
-                            </LinearLayout>
+                    <!-- Main actions -->
+                    <LinearLayout
+                        android:id="@+id/actionRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_account_action"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:foreground="?attr/selectableItemBackground"
+                            android:gravity="center">
+
+                            <TextView
+                                android:id="@+id/btnEdit"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:drawableStart="@drawable/ic_account_box_green"
+                                android:drawablePadding="8dp"
+                                android:gravity="center_vertical"
+                                android:includeFontPadding="false"
+                                android:text="@string/gravo_account_track_orders"
+                                android:textColor="@color/gravo_account_text"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
 
                         </LinearLayout>
 
                         <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_account_action"
+                            android:gravity="center">
+
+                            <TextView
+                                android:id="@+id/btnShare"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:clickable="true"
+                                android:drawableStart="@drawable/ic_account_edit_green"
+                                android:drawablePadding="8dp"
+                                android:focusable="true"
+                                android:foreground="?attr/selectableItemBackground"
+                                android:gravity="center"
+                                android:includeFontPadding="false"
+                                android:text="@string/gravo_account_edit_profile"
+                                android:textColor="@color/gravo_account_text"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Secondary actions -->
+                    <FrameLayout
+                        android:id="@+id/tabs"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="12dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:id="@+id/address"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_account_action"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:foreground="?attr/selectableItemBackground"
+                                android:gravity="center"
+                                android:orientation="horizontal">
+
+                                <ImageView
+                                    android:layout_width="23dp"
+                                    android:layout_height="23dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ic_account_location_green" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="9dp"
+                                    android:includeFontPadding="false"
+                                    android:text="@string/gravo_account_addresses"
+                                    android:textColor="@color/gravo_account_text"
+                                    android:textSize="13sp" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/suggestUs"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_account_action"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:foreground="?attr/selectableItemBackground"
+                                android:gravity="center"
+                                android:orientation="horizontal">
+
+                                <ImageView
+                                    android:layout_width="23dp"
+                                    android:layout_height="23dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ic_account_suggest_green" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="9dp"
+                                    android:includeFontPadding="false"
+                                    android:text="@string/gravo_account_suggest_us"
+                                    android:textColor="@color/gravo_account_text"
+                                    android:textSize="13sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <!-- Retained for compatibility with code that toggles this view. -->
+                        <View
                             android:id="@+id/divider"
                             android:layout_width="match_parent"
                             android:layout_height="1dp"
-                            android:background="#EAEAEA"
-                            android:orientation="horizontal" />
+                            android:layout_gravity="bottom"
+                            android:background="@color/gravo_account_divider"
+                            android:visibility="gone" />
+                    </FrameLayout>
+                </LinearLayout>
 
-                    </LinearLayout>
-
-                </FrameLayout>
-
-                <!-- Ongoing Orders -->
+                <!-- Ongoing orders section -->
                 <TextView
                     android:id="@+id/tvOngoingOrdersTitle"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="10dp"
                     android:layout_marginTop="16dp"
-                    android:text="Ongoing Orders"
-                    android:textColor="#111111"
+                    android:layout_marginEnd="10dp"
+                    android:background="@drawable/bg_account_section_header"
+                    android:drawableStart="@drawable/ic_account_truck_green"
+                    android:drawablePadding="10dp"
+                    android:gravity="center_vertical"
+                    android:includeFontPadding="false"
+                    android:paddingStart="13dp"
+                    android:paddingEnd="12dp"
+                    android:text="@string/gravo_account_ongoing_orders"
+                    android:textColor="@color/gravo_account_text"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -416,21 +549,30 @@
                     android:id="@+id/ongoingOrdersContainer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_action"
-                    android:orientation="vertical"/>
+                    android:layout_marginStart="10dp"
+                    android:layout_marginTop="9dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="@drawable/bg_account_order_card"
+                    android:orientation="vertical"
+                    android:paddingStart="10dp"
+                    android:paddingTop="3dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="3dp"
+                    tools:visibility="visible">
+                    <!-- Populate this container with item_ongoing_order.xml from your existing fragment/adapter. -->
+                </LinearLayout>
 
-                <!-- Recently Viewed -->
+                <!-- Existing Recently Viewed / Wishlist sections are retained. -->
                 <TextView
                     android:id="@+id/recents"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginStart="16dp"
                     android:layout_marginTop="20dp"
+                    android:layout_marginEnd="16dp"
                     android:layout_marginBottom="10dp"
-                    android:text="Recently viewed"
-                    android:textColor="#111111"
+                    android:text="@string/gravo_account_recently_viewed"
+                    android:textColor="@color/gravo_account_text"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -438,22 +580,23 @@
                     android:id="@+id/gridRecycler"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
                     android:clipToPadding="false"
                     android:nestedScrollingEnabled="false"
                     android:overScrollMode="never"
                     tools:listitem="@layout/item_product" />
 
-                <!-- Wishlist -->
                 <TextView
                     android:id="@+id/wishlist"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginStart="16dp"
                     android:layout_marginTop="20dp"
+                    android:layout_marginEnd="16dp"
                     android:layout_marginBottom="10dp"
-                    android:text="Wishlist"
-                    android:textColor="#111111"
+                    android:text="@string/gravo_account_wishlist"
+                    android:textColor="@color/gravo_account_text"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -469,11 +612,8 @@
                         android:orientation="horizontal">
 
                         <include layout="@layout/item_product_placeholder" />
-
                         <include layout="@layout/item_product_placeholder" />
-
                     </LinearLayout>
-
                 </com.facebook.shimmer.ShimmerFrameLayout>
 
                 <androidx.recyclerview.widget.RecyclerView
@@ -487,9 +627,7 @@
                     tools:listitem="@layout/item_product" />
 
             </LinearLayout>
-
         </androidx.core.widget.NestedScrollView>
 
     </androidx.constraintlayout.widget.ConstraintLayout>
-
 </FrameLayout>

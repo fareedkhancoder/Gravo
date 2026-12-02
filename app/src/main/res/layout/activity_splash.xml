@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/colorSurface"
-    tools:context=".SplashActivity">
+    tools:context=".ui.activities.SplashActivity">
 
     <LinearLayout
         android:layout_width="wrap_content"
@@ -15,11 +15,17 @@
         android:orientation="vertical"
         android:gravity="center">
 
-        <ImageView
-            android:id="@+id/appLogoSplash"
-            android:layout_width="120dp"
-            android:layout_height="120dp"
-            android:src="@mipmap/logo12" />
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_account_card">
+
+            <ImageView
+                android:id="@+id/appLogoSplash"
+                android:layout_width="120dp"
+                android:layout_height="120dp"
+                android:src="@drawable/app_icon" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
@@ -50,6 +56,22 @@
             app:lottie_rawRes="@raw/loading"
             app:lottie_autoPlay="true"
             app:lottie_loop="true" />
+
+        <TextView
+            android:id="@+id/splashStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="Restoring your Gravo session..."
+            android:textAppearance="?attr/textAppearanceBody1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/splashRetry"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Retry"
+            android:visibility="gone" />
 
     </LinearLayout>
 

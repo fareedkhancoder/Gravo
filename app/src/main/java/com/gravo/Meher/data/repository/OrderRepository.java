@@ -6,7 +6,9 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
-import com.gravo.Meher.Order;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.Query;
+import com.gravo.Meher.models.Order;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,41 +18,45 @@ public class OrderRepository {
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
     private static final String TAG = "OrderRepository";
 
+    public ListenerRegistration listenOrders(String userId,
+                                             MutableLiveData<List<Order>> ordersLiveData,
+                                             MutableLiveData<String> errorLiveData) {
+        if (userId == null || userId.trim().isEmpty()) {
+            if (errorLiveData != null) errorLiveData.postValue("User ID is required.");
+            return null;
+        }
+        return db.collection("orders")
+                .whereEqualTo("userId", userId)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .addSnapshotListener((snapshot, error) -> {
+                    if (error != null) {
+                        Log.w(TAG, "Realtime order listener failed", error);
+                        if (errorLiveData != null) {
+                            errorLiveData.postValue("Failed to listen for orders: " + error.getMessage());
+                        }
+                        return;
+                    }
+                    List<Order> result = new ArrayList<>();
+                    if (snapshot != null) {
+                        for (QueryDocumentSnapshot document : snapshot) {
+                            Order order = document.toObject(Order.class);
+                            order.setOrderId(document.getId());
+                            result.add(order);
+                        }
+                    }
+                    ordersLiveData.postValue(result);
+                });
+    }
+
     public void getOrders(String userId, MutableLiveData<List<Order>> ordersLiveData, MutableLiveData<String> errorLiveData) {
         if (userId == null || userId.trim().isEmpty()) {
             if (errorLiveData != null) errorLiveData.postValue("User ID is required.");
             return;
         }
 
-        // 1. Primary query: Fetch directly from user's own subcollection 'users/{userId}/orders'
-        db.collection("users").document(userId).collection("orders")
-                .get()
-                .addOnSuccessListener(querySnapshot -> {
-                    List<Order> orderList = new ArrayList<>();
-                    if (querySnapshot != null && !querySnapshot.isEmpty()) {
-                        for (QueryDocumentSnapshot document : querySnapshot) {
-                            Order order = document.toObject(Order.class);
-                            order.setOrderId(document.getId());
-                            orderList.add(order);
-                        }
-                    }
-
-                    if (!orderList.isEmpty()) {
-                        ordersLiveData.postValue(orderList);
-                    } else {
-                        // 2. Fallback query: Fetch from root 'orders' collection if subcollection is empty
-                        fetchFromRootOrdersCollection(userId, ordersLiveData, errorLiveData);
-                    }
-                })
-                .addOnFailureListener(e -> {
-                    Log.w(TAG, "Subcollection orders query failed, falling back to root orders collection", e);
-                    fetchFromRootOrdersCollection(userId, ordersLiveData, errorLiveData);
-                });
-    }
-
-    private void fetchFromRootOrdersCollection(String userId, MutableLiveData<List<Order>> ordersLiveData, MutableLiveData<String> errorLiveData) {
         db.collection("orders")
                 .whereEqualTo("userId", userId)
+                .orderBy("createdAt", Query.Direction.DESCENDING)
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
                     List<Order> orderList = new ArrayList<>();

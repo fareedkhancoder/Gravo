@@ -7,7 +7,36 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/gravo_cart_background"
-    tools:context=".CartFragment">
+    tools:context=".ui.fragments.CartFragment">
+
+    <TextView
+        android:id="@+id/cartTitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="16dp"
+        android:text="@string/gravo_cart_title"
+        android:textColor="@color/gravo_cart_text_primary"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <TextView
+        android:id="@+id/cartSubtitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="2dp"
+        android:layout_marginEnd="16dp"
+        android:text="@string/gravo_cart_subtitle"
+        android:textColor="@color/gravo_cart_text_secondary"
+        android:textSize="12sp"
+        app:layout_constraintTop_toBottomOf="@id/cartTitle"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <TextView
         android:id="@+id/deliveryModeLabel"
@@ -20,7 +49,7 @@
         android:textColor="@color/gravo_cart_text_primary"
         android:textSize="14sp"
         android:textStyle="bold"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/cartSubtitle"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
@@ -41,7 +70,7 @@
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/normalDeliveryOption"
             android:layout_width="0dp"
-            android:layout_height="45dp"
+            android:layout_height="56dp"
             android:layout_weight="1"
             android:layout_marginEnd="5dp"
             android:clickable="true"
@@ -60,9 +89,9 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="9dp"
-                android:paddingTop="8dp"
+                android:paddingTop="6dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="8dp">
+                android:paddingBottom="6dp">
 
                 <ImageView
                     android:layout_width="21dp"
@@ -87,6 +116,15 @@
                         android:textColor="@color/gravo_cart_text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:maxLines="1"
+                        android:text="@string/gravo_cart_normal_subtitle"
+                        android:textColor="@color/gravo_cart_text_secondary"
+                        android:textSize="10sp" />
                 </LinearLayout>
 
                 <ImageView
@@ -103,7 +141,7 @@
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/instantDeliveryOption"
             android:layout_width="0dp"
-            android:layout_height="45dp"
+            android:layout_height="56dp"
             android:layout_weight="1"
             android:layout_marginStart="5dp"
             android:clickable="true"
@@ -122,9 +160,9 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="9dp"
-                android:paddingTop="8dp"
+                android:paddingTop="6dp"
                 android:paddingEnd="8dp"
-                android:paddingBottom="8dp">
+                android:paddingBottom="6dp">
 
                 <ImageView
                     android:layout_width="21dp"
@@ -149,6 +187,15 @@
                         android:textColor="@color/gravo_cart_text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:maxLines="1"
+                        android:text="@string/gravo_cart_instant_subtitle"
+                        android:textColor="@color/gravo_cart_text_secondary"
+                        android:textSize="10sp" />
                 </LinearLayout>
 
                 <ImageView
@@ -175,8 +222,8 @@
         android:foreground="?attr/selectableItemBackground"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="4dp"
-        android:paddingVertical="4dp"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="8dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         android:layout_marginTop="8dp"
@@ -188,7 +235,7 @@
             android:layout_height="20dp"
             android:contentDescription="Location Pin"
             android:src="@drawable/ic_location"
-            app:tint="@color/black" />
+            app:tint="@color/gravo_cart_blue" />
 
         <LinearLayout
             android:id="@+id/layout_delivery_info"
@@ -206,7 +253,7 @@
                 android:maxLines="1"
                 android:singleLine="true"
                 android:text="Deliver to: Fetching address..."
-                android:textColor="@color/black"
+                android:textColor="@color/gravo_cart_text_primary"
                 android:textSize="11sp" />
 
             <LinearLayout
@@ -221,7 +268,7 @@
                     android:ellipsize="end"
                     android:singleLine="true"
                     android:text="Delivered By: "
-                    android:textColor="@color/dialog_accent_sky_blue"
+                    android:textColor="@color/gravo_cart_blue"
                     android:textSize="10sp"
                     android:textStyle="bold" />
 
@@ -232,7 +279,7 @@
                     android:ellipsize="end"
                     android:singleLine="true"
                     android:text="10 Jan, 8 AM - 11 AM"
-                    android:textColor="@color/black"
+                    android:textColor="@color/gravo_cart_text_primary"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
@@ -242,7 +289,7 @@
                     android:layout_marginStart="2dp"
                     android:contentDescription="Dropdown Arrow"
                     android:src="@drawable/ic_down_arrow"
-                    app:tint="@color/white" />
+                    app:tint="@color/gravo_cart_muted" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

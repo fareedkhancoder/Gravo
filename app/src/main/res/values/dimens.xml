@@ -8,4 +8,10 @@
     <dimen name="welcome_button_height">56dp</dimen>
     <dimen name="welcome_footer_height">90dp</dimen>
     <dimen name="welcome_bottom_content_padding">68dp</dimen>
+    <dimen name="gravo_account_header_height">82dp</dimen>
+    <dimen name="gravo_account_header_overlap">54dp</dimen>
+    <dimen name="gravo_account_outer_margin">10dp</dimen>
+    <dimen name="gravo_account_card_radius">18dp</dimen>
+    <dimen name="gravo_account_action_radius">12dp</dimen>
+    <dimen name="gravo_account_product_thumb_size">64dp</dimen>
 </resources>

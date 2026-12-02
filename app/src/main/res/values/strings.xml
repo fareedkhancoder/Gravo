@@ -46,6 +46,7 @@
     <string name="google_maps_key">AIzaSyAfuleeRrABraC-ffuovBmWOSxbJvWBazg</string>
     <string name="laptops">Laptops</string>
     <string name="gravo_cart_title">Your cart</string>
+    <string name="gravo_cart_subtitle">Review your items and choose delivery.</string>
     <string name="gravo_cart_deliver_to">DELIVER TO</string>
     <string name="gravo_cart_choose_address">Select delivery address</string>
     <string name="gravo_cart_choose">Choose</string>
@@ -86,6 +87,27 @@
     <string name="gravo_cart_load_error_title">Unable to load your cart</string>
     <string name="gravo_cart_load_error_message">Check your connection and try again.</string>
     <string name="gravo_cart_retry">Try again</string>
-
-
+    <string name="gravo_account_title">Account</string>
+    <string name="gravo_account_notifications">Notifications</string>
+    <string name="gravo_account_menu">More options</string>
+    <string name="gravo_account_profile_picture">Profile picture</string>
+    <string name="gravo_account_name_fallback">Your name</string>
+    <string name="gravo_account_lifetime_spending">Lifetime spending</string>
+    <string name="gravo_account_lifetime_orders">Lifetime orders</string>
+    <string name="gravo_account_selected_address">Selected Address:</string>
+    <string name="gravo_account_address_fallback">Add or select an address</string>
+    <string name="gravo_account_track_orders">Track Orders</string>
+    <string name="gravo_account_edit_profile">Edit Profile</string>
+    <string name="gravo_account_addresses">Addresses</string>
+    <string name="gravo_account_suggest_us">Suggest us</string>
+    <string name="gravo_account_ongoing_orders">Ongoing Orders</string>
+    <string name="gravo_account_recently_viewed">Recently viewed</string>
+    <string name="gravo_account_wishlist">Wishlist</string>
+    <string name="gravo_account_order_processing">Order Confirmed · Processing</string>
+    <string name="gravo_account_order_product_image">Order product image</string>
+    <string name="gravo_account_open_order">Open order details</string>
+    <string name="terms_of_use">Terms of Use</string>
+    <string name="terms_of_use_subtitle">App and orders legal agreement</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="privacy_policy_subtitle">How your information is handled</string>
 </resources>

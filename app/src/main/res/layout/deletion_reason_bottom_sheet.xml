@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Before you go"
+        android:textColor="@color/black"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Would you like to tell us why you are requesting account deletion? This is optional."
+        android:textColor="@color/text_gray"
+        android:textSize="14sp" />
+
+    <RadioGroup
+        android:id="@+id/deletionReasonGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp">
+
+        <RadioButton
+            android:id="@+id/reasonNotUseful"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="I do not find the app useful"
+            android:textSize="15sp" />
+
+        <RadioButton
+            android:id="@+id/reasonPrivacy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Privacy concerns"
+            android:textSize="15sp" />
+
+        <RadioButton
+            android:id="@+id/reasonTechnical"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Technical issues"
+            android:textSize="15sp" />
+
+        <RadioButton
+            android:id="@+id/reasonPreferNot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Prefer not to say"
+            android:textSize="15sp" />
+    </RadioGroup>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/sendDeletionRequestButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:enabled="false"
+        android:text="Send deletion request"
+        android:visibility="gone" />
+</LinearLayout>

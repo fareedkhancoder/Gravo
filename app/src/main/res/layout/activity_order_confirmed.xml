@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/colorSurface"
-    tools:context=".OrderConfirmedActivity">
+    tools:context=".ui.activities.OrderConfirmedActivity">
 
     <!-- Lottie Animation for a success visual -->
     <com.airbnb.lottie.LottieAnimationView
