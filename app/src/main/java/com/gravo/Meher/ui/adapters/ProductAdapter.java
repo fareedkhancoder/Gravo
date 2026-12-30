@@ -11,7 +11,9 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import android.graphics.drawable.Drawable;
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.RequestBuilder;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.RequestOptions;
 import com.gravo.Meher.models.Product;
@@ -108,22 +110,6 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
         // 4. RATING
         if (holder.productRating != null) {
             Double avgRating = product.getAverageRating();
-            if (avgRating == null || avgRating <= 0) {
-                Map<String, Double> ratingMap = product.getRatingMap();
-                if (ratingMap != null && !ratingMap.isEmpty()) {
-                    double total = 0;
-                    int count = 0;
-                    for (Double r : ratingMap.values()) {
-                        if (r != null && !r.isNaN()) {
-                            total += r;
-                            count++;
-                        }
-                    }
-                    if (count > 0) {
-                        avgRating = total / count;
-                    }
-                }
-            }
             if (avgRating != null && avgRating > 0) {
                 holder.productRating.setVisibility(View.VISIBLE);
                 holder.productRating.setText(String.format(Locale.US, "★ %.1f", avgRating));
@@ -146,25 +132,39 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.ProductV
     }
 
     private void loadImage(@NonNull ImageView imageView, @NonNull Product product) {
-        String imageUrl = null;
-        List<String> imageUrls = product.getImageUrls();
-
-        if (imageUrls != null && !imageUrls.isEmpty()) {
-            imageUrl = imageUrls.get(0);
-        }
-
         Glide.with(imageView).clear(imageView);
 
-        if (imageUrl == null || imageUrl.trim().isEmpty()) {
-            imageView.setImageResource(R.drawable.placeholder);
-            return;
-        }
+        String primaryUrl = product.getTUrl();
+        List<String> imageUrls = product.getImageUrls();
+        String fallbackUrl = (imageUrls != null && !imageUrls.isEmpty()) ? imageUrls.get(0) : null;
 
-        Glide.with(imageView)
-                .load(imageUrl)
-                .apply(imageOptions)
-                .thumbnail(0.25f)
-                .into(imageView);
+        if (primaryUrl != null && !primaryUrl.trim().isEmpty()) {
+            primaryUrl = primaryUrl.trim();
+            RequestBuilder<Drawable> mainRequest = Glide.with(imageView)
+                    .asDrawable()
+                    .load(primaryUrl)
+                    .apply(imageOptions)
+                    .thumbnail(0.25f);
+
+            if (fallbackUrl != null && !fallbackUrl.trim().isEmpty() && !fallbackUrl.trim().equals(primaryUrl)) {
+                RequestBuilder<Drawable> fallbackRequest = Glide.with(imageView)
+                        .asDrawable()
+                        .load(fallbackUrl.trim())
+                        .apply(imageOptions)
+                        .thumbnail(0.25f);
+                mainRequest = mainRequest.error(fallbackRequest);
+            }
+
+            mainRequest.into(imageView);
+        } else if (fallbackUrl != null && !fallbackUrl.trim().isEmpty()) {
+            Glide.with(imageView)
+                    .load(fallbackUrl.trim())
+                    .apply(imageOptions)
+                    .thumbnail(0.25f)
+                    .into(imageView);
+        } else {
+            imageView.setImageResource(R.drawable.placeholder);
+        }
     }
 
     private double sanitizePrice(double value) {

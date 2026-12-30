@@ -1,6 +1,10 @@
 package com.gravo.Meher.ui.activities;
 
 import com.gravo.Meher.R;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.AnimatorSet;
+import android.animation.ObjectAnimator;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Paint;
@@ -13,6 +17,7 @@ import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -21,6 +26,7 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
@@ -77,10 +83,15 @@ public class ProductDetailActivity extends AppCompatActivity {
     private ImageView btnBackImageView;
     private ImageView btnShareImageView, btnWishlistImageView, cartIconImageView;
     private View cartContainer;
-    private TextView productRatingTextView, variantTitleTextView, sellerTagTextView, cartBadgeTextView;
+    private TextView productRatingTextView, variantTitleTextView, sellerTagTextView, cartBadgeTextView, cartValueTextView;
+    private final LocalCartManager.CartChangeListener cartChangeListener = this::onLocalCartChanged;
     private LinearLayout ratingsReviewsContainer;
     private ProductRepository productRepository;
     private int lastProductQuantity;
+    private boolean deferCartBadgeUpdate = false;
+    private boolean hasDeferredCartBadgeUpdate = false;
+    private boolean bounceCancelled = false;
+    private AnimatorSet cartBounceAnimator;
     private String renderedVariantSignature;
     private Product currentProduct;
     private View variantLoadingOverlay;
@@ -178,6 +189,8 @@ public class ProductDetailActivity extends AppCompatActivity {
         cartContainer = findViewById(R.id.cart_container);
         cartIconImageView = findViewById(R.id.cartIcon);
         cartBadgeTextView = findViewById(R.id.cartBadgeTextView);
+        cartValueTextView = findViewById(R.id.cartValueTextView);
+        LocalCartManager.addCartChangeListener(cartChangeListener);
 
         tvStockStatusTitleTextView = findViewById(R.id.tvStockStatusTitle);
         tvStockStatusSubtitleTextView = findViewById(R.id.tvStockStatusSubtitle);
@@ -228,7 +241,6 @@ public class ProductDetailActivity extends AppCompatActivity {
 
     private void observeViewModel() {
         viewModel.getCartQuantity().observe(this, qty -> {
-            int previousQuantity = lastProductQuantity;
             lastProductQuantity = qty == null ? 0 : qty;
             Product product = currentProduct;
             int maximum = ProductQuantityPolicy.getMaximum(product);
@@ -244,12 +256,6 @@ public class ProductDetailActivity extends AppCompatActivity {
                 addToCartBtn.setVisibility(View.VISIBLE);
                 quantitySelector.setVisibility(View.GONE);
             }
-            if (lastProductQuantity > previousQuantity && cartIconImageView != null) {
-                cartIconImageView.animate().scaleX(1.25f).scaleY(1.25f).setDuration(120)
-                        .withEndAction(() -> cartIconImageView.animate().scaleX(1f).scaleY(1f)
-                                .setDuration(120)).start();
-            }
-            updateCartBadge();
         });
 
         viewModel.getToastMessage().observe(this, msg -> {
@@ -281,9 +287,14 @@ public class ProductDetailActivity extends AppCompatActivity {
             intent.putExtra("OPEN_CART", true);
             startActivity(intent);
         });
-        addToCartBtn.setOnClickListener(v -> viewModel.setQuantity(productId, 1));
+        addToCartBtn.setOnClickListener(v -> {
+            if (Boolean.TRUE.equals(viewModel.getQuantityUpdating().getValue())) return;
+            startImmediateCartAdditionBounce();
+            viewModel.setQuantity(productId, 1);
+        });
 
         btnPlus.setOnClickListener(v -> {
+            if (Boolean.TRUE.equals(viewModel.getQuantityUpdating().getValue())) return;
             int current = viewModel.getCartQuantity().getValue() != null ? viewModel.getCartQuantity().getValue() : 0;
 
             // FIX: Use the already loaded currentProduct instead of observing LiveData again
@@ -293,6 +304,7 @@ public class ProductDetailActivity extends AppCompatActivity {
                 Toast.makeText(this, ProductQuantityPolicy.getLimitMessage(product), Toast.LENGTH_SHORT).show();
                 return;
             }
+            startImmediateCartAdditionBounce();
             viewModel.setQuantity(productId, current + 1);
         });
 
@@ -479,8 +491,9 @@ public class ProductDetailActivity extends AppCompatActivity {
         renderPackagingOptions(product.getVariantMap());
 
         // 6. Images ViewPager2
-        if (product.getImageUrls() != null && !product.getImageUrls().isEmpty()) {
-            ProductImagesAdapter adapter = new ProductImagesAdapter(this, product.getImageUrls());
+        List<String> detailImages = product.getEffectiveImageUrls();
+        if (!detailImages.isEmpty()) {
+            ProductImagesAdapter adapter = new ProductImagesAdapter(this, detailImages);
             productImagesViewPager.setAdapter(adapter);
 
             new TabLayoutMediator(viewPagerIndicator, productImagesViewPager,
@@ -490,74 +503,63 @@ public class ProductDetailActivity extends AppCompatActivity {
     }
 
     private void renderRating(Product product) {
-        Map<String, Double> ratings = product.getRatingMap();
-        Map<String, String> reviews = product.getReviewMap();
-        int ratingCount = ratings == null ? 0 : ratings.size();
-        int reviewCount = reviews == null ? 0 : reviews.size();
+        Double avgRating = product.getAverageRating();
+        int ratingCount = product.getRatingCount() != null ? product.getRatingCount() : 0;
+        int reviewCount = product.getReviewCount() != null ? product.getReviewCount() : 0;
 
         if (productRatingTextView != null) {
-            if (ratingCount == 0 && reviewCount == 0) {
+            if ((avgRating == null || avgRating <= 0) && reviewCount == 0) {
                 productRatingTextView.setText("No ratings or reviews yet");
-            } else if (ratingCount == 0) {
+            } else if (avgRating == null || avgRating <= 0) {
                 productRatingTextView.setText(String.format(Locale.US, "No ratings  ·  %d reviews", reviewCount));
             } else {
-                double total = 0;
-                int validRatings = 0;
-                for (Double rating : ratings.values()) {
-                    if (rating != null && !rating.isNaN()) {
-                        total += rating;
-                        validRatings++;
-                    }
-                }
-                if (validRatings == 0) {
-                    productRatingTextView.setText(String.format(Locale.US, "No valid ratings  ·  %d reviews", reviewCount));
-                } else {
-                    String ratingText = String.format(Locale.US, "★ %.1f (%d ratings)  ·  %d reviews",
-                            total / validRatings, validRatings, reviewCount);
-                    SpannableString styledRating = new SpannableString(ratingText);
-                    styledRating.setSpan(new ForegroundColorSpan(0xFFFFD700), 0, 1,
-                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    productRatingTextView.setText(styledRating);
-                }
+                String ratingText = String.format(Locale.US, "★ %.1f (%d ratings)  ·  %d reviews",
+                        avgRating, ratingCount, reviewCount);
+                SpannableString styledRating = new SpannableString(ratingText);
+                styledRating.setSpan(new ForegroundColorSpan(0xFFFFD700), 0, 1,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                productRatingTextView.setText(styledRating);
             }
         }
-        renderReviews(ratings, reviews);
+        loadProductReviews(product.getProductId());
     }
 
-    private void renderReviews(Map<String, Double> ratings, Map<String, String> reviews) {
-        if (ratingsReviewsContainer == null) return;
+    private void loadProductReviews(String productId) {
+        if (ratingsReviewsContainer == null || TextUtils.isEmpty(productId)) return;
         ratingsReviewsContainer.removeAllViews();
 
-        Set<String> usernames = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        if (ratings != null) {
-            for (String username : ratings.keySet()) {
-                if (username != null && !username.trim().isEmpty()) usernames.add(username);
-            }
-        }
-        if (reviews != null) {
-            for (String username : reviews.keySet()) {
-                if (username != null && !username.trim().isEmpty()) usernames.add(username);
-            }
-        }
-
-        if (usernames.isEmpty()) {
-            addReviewText("No customer ratings or written reviews are available yet.", 0xFFA1A1AA, false);
-            return;
-        }
-
-        for (String username : usernames) {
-            if (username == null || username.trim().isEmpty()) continue;
-            Double rating = ratings == null ? null : ratings.get(username);
-            String review = reviews == null ? null : reviews.get(username);
-            StringBuilder text = new StringBuilder(username.trim());
-            if (rating != null && !rating.isNaN()) {
-                text.append("  ").append(String.format(Locale.US, "★ %.1f", rating));
-            }
-            if (review != null && !review.trim().isEmpty()) {
-                text.append("\n").append(review.trim());
-            }
-            addReviewText(text.toString(), 0xFFE4E4E7, true);
-        }
+        com.google.firebase.firestore.FirebaseFirestore.getInstance()
+                .collection("products")
+                .document(productId)
+                .collection("reviews")
+                .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(10)
+                .get()
+                .addOnSuccessListener(querySnapshot -> {
+                    if (querySnapshot.isEmpty()) {
+                        addReviewText("No customer ratings or written reviews are available yet.", 0xFFA1A1AA, false);
+                        return;
+                    }
+                    for (com.google.firebase.firestore.DocumentSnapshot doc : querySnapshot.getDocuments()) {
+                        String userId = doc.getString("userId");
+                        long rating = doc.getLong("rating") != null ? doc.getLong("rating") : 0;
+                        String text = doc.getString("text");
+                        StringBuilder sb = new StringBuilder("User");
+                        if (userId != null && userId.length() >= 6) {
+                            sb = new StringBuilder("User_" + userId.substring(0, 6));
+                        }
+                        if (rating > 0) {
+                            sb.append("  ").append(String.format(Locale.US, "★ %.1f", (double) rating));
+                        }
+                        if (!TextUtils.isEmpty(text)) {
+                            sb.append("\n").append(text.trim());
+                        }
+                        addReviewText(sb.toString(), 0xFFE4E4E7, true);
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    addReviewText("Could not load reviews.", 0xFFA1A1AA, false);
+                });
     }
 
     private void addReviewText(String text, int color, boolean addBottomMargin) {
@@ -842,11 +844,129 @@ public class ProductDetailActivity extends AppCompatActivity {
         updateCartBadge();
     }
 
+    private void onLocalCartChanged() {
+        if (deferCartBadgeUpdate) {
+            hasDeferredCartBadgeUpdate = true;
+            return;
+        }
+        updateCartBadge();
+    }
+
     private void updateCartBadge() {
-        if (cartBadgeTextView == null) return;
-        int count = LocalCartManager.getTotalCount(this);
-        cartBadgeTextView.setText(String.valueOf(count));
-        cartBadgeTextView.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
+        LocalCartManager.updateCartButton(this, cartContainer, cartBadgeTextView, cartValueTextView);
+    }
+
+    private void startImmediateCartAdditionBounce() {
+        if (cartContainer == null) return;
+        cancelCartBounceAnimator();
+        deferCartBadgeUpdate = true;
+        hasDeferredCartBadgeUpdate = false;
+
+        if (cartContainer.getVisibility() != View.VISIBLE || cartContainer.getWidth() == 0) {
+            if (cartContainer.getVisibility() != View.VISIBLE) {
+                if (cartBadgeTextView != null) {
+                    cartBadgeTextView.setText("1 item");
+                }
+                if (cartValueTextView != null) {
+                    long initialPrice = currentProduct != null ? Math.round(currentProduct.getPrice()) : 0L;
+                    cartValueTextView.setText("₹" + initialPrice);
+                }
+                cartContainer.setVisibility(View.VISIBLE);
+            }
+            hasDeferredCartBadgeUpdate = true;
+            OneShotPreDrawListener.add(cartContainer, this::playCartSuccessBounce);
+            return;
+        }
+
+        playCartSuccessBounce();
+    }
+
+    private void playCartSuccessBounce() {
+        if (isFinishing() || isDestroyed() || cartContainer == null || cartContainer.getVisibility() != View.VISIBLE) {
+            flushDeferredCartBadgeUpdate();
+            return;
+        }
+        bounceCancelled = false;
+
+        cartContainer.setPivotX(cartContainer.getWidth() / 2f);
+        cartContainer.setPivotY(cartContainer.getHeight() / 2f);
+
+        ObjectAnimator containerScaleX = ObjectAnimator.ofFloat(
+                cartContainer, View.SCALE_X, 1f, 1.34f, 0.90f, 1.14f, 0.97f, 1f);
+        ObjectAnimator containerScaleY = ObjectAnimator.ofFloat(
+                cartContainer, View.SCALE_Y, 1f, 1.34f, 0.90f, 1.14f, 0.97f, 1f);
+        ObjectAnimator containerLiftY = ObjectAnimator.ofFloat(
+                cartContainer, View.TRANSLATION_Y, 0f, -dpToPx(8), dpToPx(2), -dpToPx(3), 0f);
+
+        AnimatorSet set = new AnimatorSet();
+        if (cartIconImageView != null) {
+            cartIconImageView.setPivotX(cartIconImageView.getWidth() / 2f);
+            cartIconImageView.setPivotY(cartIconImageView.getHeight() / 2f);
+
+            ObjectAnimator iconScaleX = ObjectAnimator.ofFloat(
+                    cartIconImageView, View.SCALE_X, 1f, 1.48f, 0.85f, 1.18f, 1f);
+            ObjectAnimator iconScaleY = ObjectAnimator.ofFloat(
+                    cartIconImageView, View.SCALE_Y, 1f, 1.48f, 0.85f, 1.18f, 1f);
+            ObjectAnimator iconTilt = ObjectAnimator.ofFloat(
+                    cartIconImageView, View.ROTATION, 0f, -16f, 12f, -6f, 0f);
+
+            set.playTogether(containerScaleX, containerScaleY, containerLiftY,
+                    iconScaleX, iconScaleY, iconTilt);
+        } else {
+            set.playTogether(containerScaleX, containerScaleY, containerLiftY);
+        }
+
+        set.setDuration(380L);
+        set.setInterpolator(new AccelerateDecelerateInterpolator());
+        set.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (cartBounceAnimator == animation) {
+                    cartBounceAnimator = null;
+                }
+                if (!bounceCancelled) {
+                    flushDeferredCartBadgeUpdate();
+                }
+            }
+        });
+        cartBounceAnimator = set;
+        set.start();
+    }
+
+    private void flushDeferredCartBadgeUpdate() {
+        deferCartBadgeUpdate = false;
+        if (hasDeferredCartBadgeUpdate) {
+            hasDeferredCartBadgeUpdate = false;
+            if (!isFinishing() && !isDestroyed()) {
+                updateCartBadge();
+            }
+        }
+    }
+
+    private void cancelCartBounceAnimator() {
+        if (cartBounceAnimator != null) {
+            bounceCancelled = true;
+            cartBounceAnimator.cancel();
+            cartBounceAnimator = null;
+        }
+        flushDeferredCartBadgeUpdate();
+        if (cartContainer != null) {
+            cartContainer.setScaleX(1f);
+            cartContainer.setScaleY(1f);
+            cartContainer.setTranslationY(0f);
+        }
+        if (cartIconImageView != null) {
+            cartIconImageView.setScaleX(1f);
+            cartIconImageView.setScaleY(1f);
+            cartIconImageView.setRotation(0f);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        cancelCartBounceAnimator();
+        LocalCartManager.removeCartChangeListener(cartChangeListener);
     }
 
     private void shareProduct() {

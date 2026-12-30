@@ -33,6 +33,7 @@ import com.facebook.shimmer.ShimmerFrameLayout;
 import com.gravo.Meher.ui.adapters.BannerAdapter;
 import com.gravo.Meher.models.Banner;
 import com.gravo.Meher.models.Category;
+import com.gravo.Meher.data.local.LocalCartManager;
 import com.gravo.Meher.models.Product;
 import com.gravo.Meher.ui.viewmodels.HomeViewModel;
 
@@ -65,7 +66,10 @@ public class HomeFragment extends Fragment implements ProductAdapter.OnProductCl
     private RecyclerView categoriesRecyclerView, dealsRecyclerView, trendingRecyclerView;
     private ShimmerFrameLayout shimmertrending, shimmerdeals, shimmerbanner, shimmerCategory, shimmerBottom;
     private TextView address, timeSlot;
-    private ImageView btnCart, btnNotification;
+    private View btnCart;
+    private ImageView btnNotification;
+    private TextView cartBadgeTextView, cartValueTextView;
+    private final LocalCartManager.CartChangeListener cartChangeListener = this::updateCartUI;
     private ViewPager2 bannerViewPager;
     private LinearLayout indicatorContainer;
 
@@ -209,6 +213,10 @@ public class HomeFragment extends Fragment implements ProductAdapter.OnProductCl
         indicatorContainer = view.findViewById(R.id.indicatorContainer);
         bannerViewPager = view.findViewById(R.id.bannerViewPager);
         btnCart = view.findViewById(R.id.btn_cart);
+        cartBadgeTextView = view.findViewById(R.id.cartBadgeTextView);
+        cartValueTextView = view.findViewById(R.id.cartValueTextView);
+        LocalCartManager.addCartChangeListener(cartChangeListener);
+        updateCartUI();
         btnNotification = view.findViewById(R.id.btn_notification);
 
 
@@ -479,14 +487,20 @@ public class HomeFragment extends Fragment implements ProductAdapter.OnProductCl
     public void onResume() {
         super.onResume();
         if (progressAnimator != null && progressAnimator.isPaused()) progressAnimator.resume();
+        updateCartUI();
     }
 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        LocalCartManager.removeCartChangeListener(cartChangeListener);
         if (progressAnimator != null) {
             progressAnimator.cancel();
             progressAnimator = null;
         }
+    }
+
+    private void updateCartUI() {
+        LocalCartManager.updateCartButton(getContext(), btnCart, cartBadgeTextView, cartValueTextView);
     }
 }

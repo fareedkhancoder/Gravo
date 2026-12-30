@@ -1,6 +1,7 @@
 package com.gravo.Meher.data.local;
 
 import android.content.Context;
+import androidx.annotation.NonNull;
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
@@ -33,11 +34,19 @@ import com.gravo.Meher.data.local.UserLifetimeStatsEntity;
                 CacheSyncStateEntity.class,
                 UserLifetimeStatsEntity.class
         },
-        version = 9,
+        version = 10,
         exportSchema = false
 )
 @TypeConverters({ProductConverters.class})
 public abstract class AppDatabase extends RoomDatabase {
+
+    public static final androidx.room.migration.Migration MIGRATION_9_10 = new androidx.room.migration.Migration(9, 10) {
+        @Override
+        public void migrate(@NonNull androidx.sqlite.db.SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE `products` ADD COLUMN `tUrl` TEXT");
+            database.execSQL("ALTER TABLE `products` ADD COLUMN `sUrl` TEXT");
+        }
+    };
 
     private static volatile AppDatabase INSTANCE;
 
@@ -62,6 +71,7 @@ public abstract class AppDatabase extends RoomDatabase {
                                     AppDatabase.class,
                                     "gravo.db"
                             )
+                            .addMigrations(MIGRATION_9_10)
                             .fallbackToDestructiveMigration()
                             .build();
                 }

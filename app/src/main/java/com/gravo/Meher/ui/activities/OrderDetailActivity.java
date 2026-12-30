@@ -12,6 +12,8 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -38,6 +40,7 @@ import org.json.JSONObject;
 
 import java.lang.reflect.Type;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -73,6 +76,12 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
     private Address deliveryAddress;
     private List<CartItem> cartItems = new ArrayList<>();
     private String activeOrderId = null;
+    private String pendingClientRequestId = null;
+    private boolean isProcessingOrder = false;
+    private boolean isVerifyingPayment = false;
+    private boolean cancelRequested = false;
+    private boolean isCancellingCheckout = false;
+    private AlertDialog cancellationDialog;
 
     // UI Views
     private ImageView btnBack;
@@ -106,6 +115,12 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
 
         // Initialize Razorpay
         Checkout.preload(getApplicationContext());
+
+        if (savedInstanceState != null) {
+            activeOrderId = savedInstanceState.getString("ACTIVE_ORDER_ID");
+            pendingClientRequestId = savedInstanceState.getString("PENDING_CLIENT_REQUEST_ID");
+            totalBill = savedInstanceState.getDouble("TOTAL_BILL", totalBill);
+        }
 
         initViews();
         parseIntentData();
@@ -265,13 +280,76 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
     }
 
     private void showCancellationDialog() {
-        new MaterialAlertDialogBuilder(this)
+        if (isVerifyingPayment || isCancellingCheckout || isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (cancellationDialog != null && cancellationDialog.isShowing()) {
+            return;
+        }
+        cancellationDialog = new MaterialAlertDialogBuilder(this)
                 .setTitle("Cancel Checkout?")
                 .setMessage("Are you sure you want to cancel your checkout? Your cart items will remain saved.")
-                .setPositiveButton("Yes, Cancel", (dialog, which) -> finish())
+                .setPositiveButton("Yes, Cancel", (dialog, which) -> confirmCancelCheckout())
                 .setNegativeButton("Continue Checkout", (dialog, which) -> dialog.dismiss())
                 .setCancelable(true)
                 .show();
+    }
+
+    private void confirmCancelCheckout() {
+        if (isVerifyingPayment || isCancellingCheckout) {
+            return;
+        }
+        cancelRequested = true;
+        if (activeOrderId != null) {
+            cancelPendingCheckoutAndFinish(activeOrderId);
+        } else if (isProcessingOrder) {
+            showLoading("Cancelling checkout...");
+        } else {
+            finish();
+        }
+    }
+
+    private void cancelPendingCheckoutAndFinish(String orderId) {
+        if (isCancellingCheckout) {
+            return;
+        }
+        if (TextUtils.isEmpty(orderId)) {
+            if (!isFinishing() && !isDestroyed()) {
+                hideLoading();
+                finish();
+            }
+            return;
+        }
+        isCancellingCheckout = true;
+        if (!isFinishing() && !isDestroyed()) {
+            showLoading("Cancelling checkout...");
+        }
+
+        FirebaseFunctions.getInstance()
+                .getHttpsCallable("cancelPendingCheckout")
+                .call(Collections.singletonMap("orderId", orderId))
+                .addOnSuccessListener(result -> {
+                    activeOrderId = null;
+                    pendingClientRequestId = null;
+                    isProcessingOrder = false;
+                    isCancellingCheckout = false;
+                    if (!isFinishing() && !isDestroyed()) {
+                        hideLoading();
+                        finish();
+                    }
+                })
+                .addOnFailureListener(error -> {
+                    Log.w(TAG, "cancelPendingCheckout failed for order " + orderId, error);
+                    isProcessingOrder = false;
+                    isCancellingCheckout = false;
+                    if (!isFinishing() && !isDestroyed()) {
+                        hideLoading();
+                        String msg = error != null && !TextUtils.isEmpty(error.getLocalizedMessage())
+                                ? error.getLocalizedMessage()
+                                : "Unable to cancel pending checkout. Please try again.";
+                        Toast.makeText(OrderDetailActivity.this, msg, Toast.LENGTH_LONG).show();
+                    }
+                });
     }
 
     // =========================================================================
@@ -279,6 +357,9 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
     // =========================================================================
 
     private void handleContinueClick() {
+        if (isProcessingOrder || isVerifyingPayment || isCancellingCheckout || cancelRequested) {
+            return;
+        }
         if ("COD".equalsIgnoreCase(paymentMethod)) {
             processCodOrder();
         } else {
@@ -298,10 +379,21 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
             startActivity(intent);
             return;
         }
-
+        cancelRequested = false;
+        isProcessingOrder = true;
         showLoading("Placing your order...");
 
-        String clientRequestId = UUID.randomUUID().toString();
+        if (!TextUtils.isEmpty(activeOrderId)) {
+            isProcessingOrder = false;
+            hideLoading();
+            LocalCartManager.clearCart(OrderDetailActivity.this);
+            navigateToSuccessScreen(activeOrderId);
+            return;
+        }
+
+        if (pendingClientRequestId == null) {
+            pendingClientRequestId = UUID.randomUUID().toString();
+        }
 
         Map<String, Object> payload = new HashMap<>();
         payload.put("addressId", deliveryId);
@@ -310,18 +402,35 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
             payload.put("slot", slot);
         }
         payload.put("paymentMethod", "COD");
-        payload.put("clientRequestId", clientRequestId);
+        payload.put("clientRequestId", pendingClientRequestId);
 
         currentUser.getIdToken(false)
                 .addOnSuccessListener(tokenResult -> {
+                    if (isFinishing() || isDestroyed()) {
+                        isProcessingOrder = false;
+                        return;
+                    }
+                    if (cancelRequested) {
+                        isProcessingOrder = false;
+                        hideLoading();
+                        finish();
+                        return;
+                    }
                     FirebaseFunctions.getInstance()
                             .getHttpsCallable("createOrder")
                             .call(payload)
                             .addOnSuccessListener(result -> {
+                                isProcessingOrder = false;
                                 Map<String, Object> resData = (Map<String, Object>) result.getData();
                                 if (resData == null || !resData.containsKey("orderId")) {
-                                    hideLoading();
-                                    Toast.makeText(OrderDetailActivity.this, "Order creation failed. Please try again.", Toast.LENGTH_SHORT).show();
+                                    if (!isFinishing() && !isDestroyed()) {
+                                        hideLoading();
+                                        if (cancelRequested) {
+                                            finish();
+                                        } else {
+                                            Toast.makeText(OrderDetailActivity.this, "Order creation failed. Please try again.", Toast.LENGTH_SHORT).show();
+                                        }
+                                    }
                                     return;
                                 }
 
@@ -329,34 +438,42 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
                                 String orderId = returnedOrderId instanceof String
                                         ? (String) returnedOrderId : "";
                                 if (!OrderId.isSupported(orderId)) {
-                                    hideLoading();
-                                    Toast.makeText(OrderDetailActivity.this,
-                                            "The server returned an invalid order ID.",
-                                            Toast.LENGTH_SHORT).show();
+                                    if (!isFinishing() && !isDestroyed()) {
+                                        hideLoading();
+                                        if (cancelRequested) {
+                                            finish();
+                                        } else {
+                                            Toast.makeText(OrderDetailActivity.this,
+                                                    "The server returned an invalid order ID.",
+                                                    Toast.LENGTH_SHORT).show();
+                                        }
+                                    }
                                     return;
                                 }
+
                                 activeOrderId = orderId;
+                                pendingClientRequestId = null;
 
-                                // Confirm COD Order Reservation
-                                Map<String, Object> codPayload = new HashMap<>();
-                                codPayload.put("orderId", orderId);
+                                if (cancelRequested) {
+                                    cancelPendingCheckoutAndFinish(orderId);
+                                    return;
+                                }
+                                if (isFinishing() || isDestroyed()) {
+                                    return;
+                                }
 
-                                FirebaseFunctions.getInstance()
-                                        .getHttpsCallable("confirmCodOrder")
-                                        .call(codPayload)
-                                        .addOnSuccessListener(codRes -> {
-                                            hideLoading();
-                                            LocalCartManager.clearCart(OrderDetailActivity.this);
-                                            navigateToSuccessScreen(orderId);
-                                        })
-                                        .addOnFailureListener(codErr -> {
-                                            hideLoading();
-                                            LocalCartManager.clearCart(OrderDetailActivity.this);
-                                            navigateToSuccessScreen(orderId);
-                                        });
+                                hideLoading();
+                                LocalCartManager.clearCart(OrderDetailActivity.this);
+                                navigateToSuccessScreen(orderId);
                             })
                             .addOnFailureListener(error -> {
+                                isProcessingOrder = false;
+                                if (isFinishing() || isDestroyed()) return;
                                 hideLoading();
+                                if (cancelRequested) {
+                                    finish();
+                                    return;
+                                }
                                 String msg = error != null && !TextUtils.isEmpty(error.getLocalizedMessage())
                                         ? error.getLocalizedMessage()
                                         : "Could not create order. Please try again.";
@@ -364,13 +481,38 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
                             });
                 })
                 .addOnFailureListener(e -> {
+                    isProcessingOrder = false;
+                    if (isFinishing() || isDestroyed()) return;
                     hideLoading();
+                    if (cancelRequested) {
+                        finish();
+                        return;
+                    }
                     Toast.makeText(OrderDetailActivity.this, "Authentication failed. Please log in again.", Toast.LENGTH_LONG).show();
                 });
     }
 
+
+
+    private void promptPriceChangeConfirmation(double newTotal, Runnable onConfirm) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Price Updated")
+                .setMessage(String.format(Locale.US, "The total bill has updated to ₹%.2f. Would you like to continue with the updated total?", newTotal))
+                .setPositiveButton("Continue", (dialog, which) -> {
+                    totalBill = newTotal;
+                    bindDataToUi();
+                    onConfirm.run();
+                })
+                .setNegativeButton("Cancel", (dialog, which) -> {
+                    isProcessingOrder = false;
+                    hideLoading();
+                })
+                .setCancelable(false)
+                .show();
+    }
+
     /**
-     * Calls `createOrder` then `createRazorpayOrder` to launch Razorpay gateway checkout.
+     * Calls `createOrder` (if not already created) then `createRazorpayOrder` to launch Razorpay gateway checkout.
      */
     @SuppressWarnings("unchecked")
     private void processRazorpayOrder() {
@@ -382,9 +524,33 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
             return;
         }
 
+        cancelRequested = false;
+        isProcessingOrder = true;
         showLoading("Initializing payment...");
 
-        String clientRequestId = UUID.randomUUID().toString();
+        if (!TextUtils.isEmpty(activeOrderId)) {
+            currentUser.getIdToken(false)
+                    .addOnSuccessListener(tokenResult -> {
+                        if (isFinishing() || isDestroyed() || cancelRequested || TextUtils.isEmpty(activeOrderId)) {
+                            isProcessingOrder = false;
+                            return;
+                        }
+                        requestRazorpayOrderAndLaunch(activeOrderId);
+                    })
+                    .addOnFailureListener(e -> {
+                        isProcessingOrder = false;
+                        if (isFinishing() || isDestroyed()) return;
+                        hideLoading();
+                        if (!cancelRequested) {
+                            Toast.makeText(OrderDetailActivity.this, "Authentication failed. Please log in again.", Toast.LENGTH_LONG).show();
+                        }
+                    });
+            return;
+        }
+
+        if (pendingClientRequestId == null) {
+            pendingClientRequestId = UUID.randomUUID().toString();
+        }
 
         Map<String, Object> payload = new HashMap<>();
         payload.put("addressId", deliveryId);
@@ -393,18 +559,35 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
             payload.put("slot", slot);
         }
         payload.put("paymentMethod", "RAZORPAY");
-        payload.put("clientRequestId", clientRequestId);
+        payload.put("clientRequestId", pendingClientRequestId);
 
         currentUser.getIdToken(false)
                 .addOnSuccessListener(tokenResult -> {
+                    if (isFinishing() || isDestroyed()) {
+                        isProcessingOrder = false;
+                        return;
+                    }
+                    if (cancelRequested) {
+                        isProcessingOrder = false;
+                        hideLoading();
+                        finish();
+                        return;
+                    }
                     FirebaseFunctions.getInstance()
                             .getHttpsCallable("createOrder")
                             .call(payload)
                             .addOnSuccessListener(result -> {
                                 Map<String, Object> resData = (Map<String, Object>) result.getData();
                                 if (resData == null || !resData.containsKey("orderId")) {
-                                    hideLoading();
-                                    Toast.makeText(OrderDetailActivity.this, "Order creation failed.", Toast.LENGTH_SHORT).show();
+                                    isProcessingOrder = false;
+                                    if (!isFinishing() && !isDestroyed()) {
+                                        hideLoading();
+                                        if (cancelRequested) {
+                                            finish();
+                                        } else {
+                                            Toast.makeText(OrderDetailActivity.this, "Order creation failed.", Toast.LENGTH_SHORT).show();
+                                        }
+                                    }
                                     return;
                                 }
 
@@ -412,51 +595,104 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
                                 String orderId = returnedOrderId instanceof String
                                         ? (String) returnedOrderId : "";
                                 if (!OrderId.isSupported(orderId)) {
-                                    hideLoading();
-                                    Toast.makeText(OrderDetailActivity.this,
-                                            "The server returned an invalid order ID.",
-                                            Toast.LENGTH_SHORT).show();
+                                    isProcessingOrder = false;
+                                    if (!isFinishing() && !isDestroyed()) {
+                                        hideLoading();
+                                        if (cancelRequested) {
+                                            finish();
+                                        } else {
+                                            Toast.makeText(OrderDetailActivity.this,
+                                                    "The server returned an invalid order ID.",
+                                                    Toast.LENGTH_SHORT).show();
+                                        }
+                                    }
                                     return;
                                 }
                                 activeOrderId = orderId;
+                                pendingClientRequestId = null;
 
-                                // Create Razorpay Gateway Order
-                                Map<String, Object> rzpPayload = new HashMap<>();
-                                rzpPayload.put("orderId", orderId);
+                                Number serverTotalAmount = resData.get("totalAmount") instanceof Number ? (Number) resData.get("totalAmount") : null;
+                                Number serverAmountPaise = resData.get("amountPaise") instanceof Number ? (Number) resData.get("amountPaise") : null;
+                                if (serverTotalAmount != null) {
+                                    totalBill = serverTotalAmount.doubleValue();
+                                } else if (serverAmountPaise != null) {
+                                    totalBill = serverAmountPaise.doubleValue() / 100.0;
+                                }
 
-                                FirebaseFunctions.getInstance()
-                                        .getHttpsCallable("createRazorpayOrder")
-                                        .call(rzpPayload)
-                                        .addOnSuccessListener(rzpResult -> {
-                                            hideLoading();
-                                            Map<String, Object> rzpData = (Map<String, Object>) rzpResult.getData();
-                                            if (rzpData != null) {
-                                                String keyId = (String) rzpData.get("keyId");
-                                                String razorpayOrderId = (String) rzpData.get("razorpayOrderId");
-                                                launchRazorpayCheckout(keyId, razorpayOrderId, orderId);
-                                            } else {
-                                                Toast.makeText(OrderDetailActivity.this, "Failed to initialize payment gateway.", Toast.LENGTH_SHORT).show();
-                                            }
-                                        })
-                                        .addOnFailureListener(rzpErr -> {
-                                            hideLoading();
-                                            String msg = rzpErr != null ? rzpErr.getLocalizedMessage() : "Payment setup failed.";
-                                            Toast.makeText(OrderDetailActivity.this, msg, Toast.LENGTH_LONG).show();
-                                        });
+                                if (cancelRequested) {
+                                    isProcessingOrder = false;
+                                    cancelPendingCheckoutAndFinish(orderId);
+                                    return;
+                                }
+                                if (isFinishing() || isDestroyed()) {
+                                    isProcessingOrder = false;
+                                    return;
+                                }
+
+                                requestRazorpayOrderAndLaunch(orderId);
                             })
                             .addOnFailureListener(error -> {
+                                isProcessingOrder = false;
+                                if (isFinishing() || isDestroyed()) return;
                                 hideLoading();
+                                if (cancelRequested) {
+                                    finish();
+                                    return;
+                                }
                                 String msg = error != null ? error.getLocalizedMessage() : "Order creation failed.";
                                 Toast.makeText(OrderDetailActivity.this, msg, Toast.LENGTH_LONG).show();
                             });
                 })
                 .addOnFailureListener(e -> {
+                    isProcessingOrder = false;
+                    if (isFinishing() || isDestroyed()) return;
                     hideLoading();
+                    if (cancelRequested) {
+                        finish();
+                        return;
+                    }
                     Toast.makeText(OrderDetailActivity.this, "Authentication failed. Please log in again.", Toast.LENGTH_LONG).show();
                 });
     }
 
+    @SuppressWarnings("unchecked")
+    private void requestRazorpayOrderAndLaunch(String orderId) {
+        Map<String, Object> rzpPayload = new HashMap<>();
+        rzpPayload.put("orderId", orderId);
+
+        FirebaseFunctions.getInstance()
+                .getHttpsCallable("createRazorpayOrder")
+                .call(rzpPayload)
+                .addOnSuccessListener(rzpResult -> {
+                    isProcessingOrder = false;
+                    if (isFinishing() || isDestroyed() || cancelRequested || isCancellingCheckout || TextUtils.isEmpty(activeOrderId)) {
+                        return;
+                    }
+                    hideLoading();
+                    Map<String, Object> rzpData = (Map<String, Object>) rzpResult.getData();
+                    if (rzpData != null) {
+                        String keyId = (String) rzpData.get("keyId");
+                        String razorpayOrderId = (String) rzpData.get("razorpayOrderId");
+                        launchRazorpayCheckout(keyId, razorpayOrderId, orderId);
+                    } else {
+                        Toast.makeText(OrderDetailActivity.this, "Failed to initialize payment gateway.", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .addOnFailureListener(rzpErr -> {
+                    isProcessingOrder = false;
+                    if (isFinishing() || isDestroyed() || cancelRequested || isCancellingCheckout) {
+                        return;
+                    }
+                    hideLoading();
+                    String msg = rzpErr != null ? rzpErr.getLocalizedMessage() : "Payment setup failed.";
+                    Toast.makeText(OrderDetailActivity.this, msg, Toast.LENGTH_LONG).show();
+                });
+    }
+
     private void launchRazorpayCheckout(String keyId, String razorpayOrderId, String orderId) {
+        if (isFinishing() || isDestroyed() || cancelRequested || isCancellingCheckout) {
+            return;
+        }
         try {
             Checkout checkout = new Checkout();
             if (!TextUtils.isEmpty(keyId)) {
@@ -492,8 +728,14 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
     // RAZORPAY PAYMENT RESULT CALLBACKS
     // =========================================================================
 
+    @SuppressWarnings("unchecked")
     @Override
     public void onPaymentSuccess(String razorpayPaymentId, PaymentData paymentData) {
+        isProcessingOrder = false;
+        isVerifyingPayment = true;
+        if (cancellationDialog != null && cancellationDialog.isShowing()) {
+            cancellationDialog.dismiss();
+        }
         showLoading("Verifying payment...");
 
         String rzpOrderId = paymentData != null ? paymentData.getOrderId() : null;
@@ -509,19 +751,34 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
                 .getHttpsCallable("verifyRazorpayPayment")
                 .call(verifyPayload)
                 .addOnSuccessListener(res -> {
+                    isVerifyingPayment = false;
+                    if (isFinishing() || isDestroyed()) return;
                     hideLoading();
-                    LocalCartManager.clearCart(OrderDetailActivity.this);
-                    navigateToSuccessScreen(activeOrderId);
+                    Map<String, Object> resData = res != null ? (Map<String, Object>) res.getData() : null;
+                    String orderStatus = resData != null ? (String) resData.get("orderStatus") : null;
+                    String paymentStatus = resData != null ? (String) resData.get("paymentStatus") : null;
+                    if ("CONFIRMED".equalsIgnoreCase(orderStatus) || "PAID".equalsIgnoreCase(paymentStatus)) {
+                        LocalCartManager.clearCart(OrderDetailActivity.this);
+                        navigateToSuccessScreen(activeOrderId);
+                    } else {
+                        Toast.makeText(OrderDetailActivity.this, "Payment pending or verification incomplete.", Toast.LENGTH_LONG).show();
+                    }
                 })
                 .addOnFailureListener(err -> {
+                    isVerifyingPayment = false;
+                    if (isFinishing() || isDestroyed()) return;
                     hideLoading();
-                    LocalCartManager.clearCart(OrderDetailActivity.this);
-                    navigateToSuccessScreen(activeOrderId);
+                    String errMsg = err != null && !TextUtils.isEmpty(err.getLocalizedMessage())
+                            ? err.getLocalizedMessage()
+                            : "Payment verification pending.";
+                    Toast.makeText(OrderDetailActivity.this, errMsg, Toast.LENGTH_LONG).show();
                 });
     }
 
     @Override
     public void onPaymentError(int code, String response, PaymentData paymentData) {
+        isProcessingOrder = false;
+        if (isFinishing() || isDestroyed()) return;
         hideLoading();
         Toast.makeText(this, "Payment cancelled or failed. Please try again.", Toast.LENGTH_LONG).show();
     }
@@ -537,6 +794,14 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
         finish();
     }
 
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString("ACTIVE_ORDER_ID", activeOrderId);
+        outState.putString("PENDING_CLIENT_REQUEST_ID", pendingClientRequestId);
+        outState.putDouble("TOTAL_BILL", totalBill);
+    }
+
     private void showLoading(String message) {
         if (tvLoadingMessage != null) {
             tvLoadingMessage.setText(message);
@@ -544,11 +809,25 @@ public class OrderDetailActivity extends AppCompatActivity implements PaymentRes
         if (loadingOverlay != null) {
             loadingOverlay.setVisibility(View.VISIBLE);
         }
+        if (btnContinue != null) {
+            btnContinue.setEnabled(false);
+        }
     }
 
     private void hideLoading() {
         if (loadingOverlay != null) {
             loadingOverlay.setVisibility(View.GONE);
         }
+        if (btnContinue != null) {
+            btnContinue.setEnabled(true);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (cancellationDialog != null && cancellationDialog.isShowing()) {
+            cancellationDialog.dismiss();
+        }
+        super.onDestroy();
     }
 }

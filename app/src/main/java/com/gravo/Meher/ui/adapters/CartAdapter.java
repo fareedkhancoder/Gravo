@@ -17,7 +17,9 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import android.graphics.drawable.Drawable;
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.RequestBuilder;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FieldValue;
@@ -87,9 +89,28 @@ public class CartAdapter extends RecyclerView.Adapter<CartAdapter.CartViewHolder
             }
 
             if (holder.productImageView != null) {
-                if (product.getImageUrls() != null && !product.getImageUrls().isEmpty()) {
+                Glide.with(ctx).clear(holder.productImageView);
+                String primaryUrl = product.getTUrl();
+                List<String> imageUrls = product.getImageUrls();
+                String fallbackUrl = (imageUrls != null && !imageUrls.isEmpty()) ? imageUrls.get(0) : null;
+
+                if (primaryUrl != null && !primaryUrl.trim().isEmpty()) {
+                    primaryUrl = primaryUrl.trim();
+                    RequestBuilder<Drawable> mainRequest = Glide.with(ctx)
+                            .asDrawable()
+                            .load(primaryUrl);
+
+                    if (fallbackUrl != null && !fallbackUrl.trim().isEmpty() && !fallbackUrl.trim().equals(primaryUrl)) {
+                        RequestBuilder<Drawable> fallbackRequest = Glide.with(ctx)
+                                .asDrawable()
+                                .load(fallbackUrl.trim());
+                        mainRequest = mainRequest.error(fallbackRequest);
+                    }
+
+                    mainRequest.into(holder.productImageView);
+                } else if (fallbackUrl != null && !fallbackUrl.trim().isEmpty()) {
                     Glide.with(ctx)
-                            .load(product.getImageUrls().get(0))
+                            .load(fallbackUrl.trim())
                             .into(holder.productImageView);
                 } else {
                     holder.productImageView.setImageResource(R.drawable.ic_placeholder);

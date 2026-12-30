@@ -15,6 +15,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@android:color/transparent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         app:elevation="0dp">
 
         <androidx.appcompat.widget.Toolbar
@@ -22,12 +24,16 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:background="@android:color/transparent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             app:contentInsetStart="0dp">
 
             <RelativeLayout
                 android:id="@+id/toolbar_content"
                 android:layout_width="match_parent"
                 android:layout_height="54dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 android:paddingHorizontal="16dp">
 
                 <!-- Back Arrow -->
@@ -49,6 +55,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:layout_alignParentEnd="true"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -78,35 +86,58 @@
                         android:src="@drawable/ic_heart"
                         app:tint="#111827" />
 
-                    <!-- Cart Container -->
-                    <FrameLayout
+                    <!-- Cart Container (Green Rectangular Button) -->
+                    <LinearLayout
                         android:id="@+id/cart_container"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:layout_marginStart="8dp">
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_cart_button_green"
+                        android:clickable="true"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minWidth="92dp"
+                        android:orientation="horizontal"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp">
 
                         <ImageView
                             android:id="@+id/cartIcon"
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
-                            android:layout_gravity="center"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center_vertical"
                             android:contentDescription="Cart"
                             android:src="@drawable/ic_cart"
-                            app:tint="#111827" />
+                            app:tint="#FFFFFF" />
 
-                        <TextView
-                            android:id="@+id/cartBadgeTextView"
-                            android:layout_width="16dp"
-                            android:layout_height="16dp"
-                            android:layout_gravity="top|end"
-                            android:background="@drawable/bg_red_dot"
-                            android:gravity="center"
-                            android:text="2"
-                            android:textColor="@android:color/white"
-                            android:textSize="9sp"
-                            android:textStyle="bold"
-                            android:visibility="gone" />
-                    </FrameLayout>
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/cartBadgeTextView"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:includeFontPadding="false"
+                                android:textColor="#FFFFFF"
+                                android:textSize="10sp"
+                                tools:text="2 items" />
+
+                            <TextView
+                                android:id="@+id/cartValueTextView"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:includeFontPadding="false"
+                                android:textColor="#FFFFFF"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                tools:text="₹450" />
+                        </LinearLayout>
+                    </LinearLayout>
                 </LinearLayout>
             </RelativeLayout>
         </androidx.appcompat.widget.Toolbar>
@@ -175,7 +206,7 @@
                 <com.google.android.material.tabs.TabLayout
                     android:id="@+id/viewPagerIndicator"
                     android:layout_width="wrap_content"
-                    android:layout_height="8dp"
+                    android:layout_height="2dp"
                     android:layout_marginTop="10dp"
                     android:background="@android:color/transparent"
                     app:layout_constraintTop_toBottomOf="@id/imageCardContainer"
@@ -666,6 +697,7 @@
         android:layout_height="72dp"
         android:layout_gravity="bottom"
         android:background="@drawable/bg_bottom_bar_light"
+        android:baselineAligned="false"
         android:elevation="12dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
@@ -696,61 +728,68 @@
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Quantity Selector (Shown when product is in cart) -->
-        <LinearLayout
-            android:id="@+id/quantitySelector"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:layout_marginEnd="12dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:visibility="gone"
-            tools:visibility="visible">
-
-            <!-- Minus Button -->
-            <ImageButton
-                android:id="@+id/minusButton"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:background="@drawable/bg_qty_btn"
-                android:contentDescription="Minus"
-                android:src="@drawable/ic_remove"
-                app:tint="#111827" />
-
-            <TextView
-                android:id="@+id/quantityTextView"
-                android:layout_width="36dp"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:text="1"
-                android:textColor="#111827"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <!-- Plus Button -->
-            <ImageButton
-                android:id="@+id/PlusBtn"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:background="@drawable/bg_qty_btn"
-                android:contentDescription="Plus"
-                android:src="@drawable/ic_add"
-                app:tint="#111827" />
-        </LinearLayout>
-
-        <!-- Action Button (Add to Cart) -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/addToCartButton"
+        <!-- Fixed-width Action Slot (Prevents bottom bar reflow when swapping button and stepper) -->
+        <FrameLayout
             android:layout_width="140dp"
-            android:layout_height="46dp"
-            android:contentDescription="Add to Cart"
-            android:text="Add to Cart"
-            android:textAllCaps="false"
-            android:textColor="@android:color/white"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            app:backgroundTint="#00A859"
-            app:cornerRadius="12dp" />
+            android:layout_height="46dp">
+
+            <!-- Quantity Selector (Shown when product is in cart) -->
+            <LinearLayout
+                android:id="@+id/quantitySelector"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_gravity="end|center_vertical"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <!-- Minus Button -->
+                <ImageButton
+                    android:id="@+id/minusButton"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:background="@drawable/bg_qty_btn"
+                    android:contentDescription="Minus"
+                    android:src="@drawable/ic_remove"
+                    app:tint="#111827" />
+
+                <TextView
+                    android:id="@+id/quantityTextView"
+                    android:layout_width="36dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="1"
+                    android:textColor="#111827"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <!-- Plus Button -->
+                <ImageButton
+                    android:id="@+id/PlusBtn"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:background="@drawable/bg_qty_btn"
+                    android:contentDescription="Plus"
+                    android:src="@drawable/ic_add"
+                    app:tint="#111827" />
+            </LinearLayout>
+
+            <!-- Action Button (Add to Cart) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/addToCartButton"
+                android:layout_width="140dp"
+                android:layout_height="46dp"
+                android:layout_gravity="center_vertical"
+                android:contentDescription="Add to Cart"
+                android:text="Add to Cart"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                app:backgroundTint="#00A859"
+                app:cornerRadius="12dp" />
+        </FrameLayout>
 
     </LinearLayout>
 

@@ -1,0 +1,297 @@
+﻿
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ========================================================
+    // AUTHORIZATION HELPERS
+    // ========================================================
+
+    function isAdmin() {
+      return request.auth != null &&
+      (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin'
+      );
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() &&
+      request.auth.uid == uid;
+    }
+
+    function isRiderOwner(uid) {
+      return isOwner(uid) &&
+      resource != null &&
+      resource.data.role == 'delivery_partner';
+    }
+
+    function isAssignedRider() {
+      return isSignedIn() &&
+      resource != null &&
+      resource.data.riderUid == request.auth.uid;
+    }
+
+
+    // ========================================================
+    // 1. ACCOUNT DELETION REQUESTS
+    // ========================================================
+
+    match /accountDeletionRequest/{uid} {
+
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow create: if isOwner(uid) &&
+      request.resource.data.status == "pending";
+
+      allow update: if (
+        isOwner(uid) &&
+        resource.data.status == "pending" &&
+        request.resource.data.status == "canceled"
+      ) || isAdmin();
+
+      allow delete: if isAdmin();
+    }
+
+
+    // ========================================================
+    // 2. PRODUCTS CATALOG
+    // ========================================================
+
+    match /products/{productId} {
+
+      allow read: if true;
+
+      allow create, delete: if isAdmin();
+
+      allow update: if isAdmin() ||
+      (
+        isSignedIn() &&
+        request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasOnly(['clickCount'])
+      );
+    }
+
+
+    // ========================================================
+    // 3. PRODUCT INVENTORY
+    // ========================================================
+
+    match /productInventory/{productId} {
+
+      allow read, write: if isAdmin();
+    }
+
+
+    // ========================================================
+    // 4. PRODUCT PUBLISH REQUESTS
+    // ========================================================
+
+    match /productPublishRequests/{requestId} {
+
+      allow read: if isAdmin() ||
+      (
+        isSignedIn() &&
+        resource.data.sellerId == request.auth.uid
+      );
+
+      allow create: if isAdmin() ||
+      (
+        isSignedIn() &&
+        request.resource.data.sellerId == request.auth.uid &&
+        request.resource.data.status == "pending"
+      );
+
+      allow update, delete: if isAdmin();
+    }
+
+
+    // ========================================================
+    // 5. CATEGORIES
+    // ========================================================
+
+    match /categories/{categoryId} {
+
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+
+    // ========================================================
+    // 6. BANNERS
+    // ========================================================
+
+    match /banners/{bannerId} {
+
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+
+    // ========================================================
+    // 7. ANALYTICS / PINCODE CONFIGURATION
+    // ========================================================
+
+    match /analytics/{docId} {
+
+      // Preserves existing public access for the customer app.
+      allow read: if true;
+
+      allow write: if isAdmin();
+    }
+
+
+    // ========================================================
+    // 8. USERS AND SUBCOLLECTIONS
+    // ========================================================
+
+    match /users/{uid} {
+
+      allow read: if isOwner(uid) || isAdmin();
+
+      allow write: if isOwner(uid);
+
+      match /{document=**} {
+
+        allow read: if isOwner(uid) || isAdmin();
+
+        allow write: if isOwner(uid);
+      }
+    }
+
+
+    // ========================================================
+    // 9. ORDERS
+    // ========================================================
+
+    match /orders/{orderId} {
+
+      allow read: if (
+        isSignedIn() &&
+        resource.data.userId == request.auth.uid
+      ) || isAdmin();
+
+      // All order creation and lifecycle changes must go
+      // through the authorized Cloud Functions.
+      allow create, update, delete: if false;
+    }
+
+
+    // ========================================================
+    // 10. FEEDBACK
+    // ========================================================
+
+    match /feedback/{feedbackId} {
+
+      allow read: if (
+        isSignedIn() &&
+        resource.data.userId == request.auth.uid
+      ) || isAdmin();
+
+      allow create: if isSignedIn() &&
+      request.resource.data.userId == request.auth.uid;
+
+      allow update, delete: if isAdmin();
+    }
+
+
+    // ========================================================
+    // 11. DELIVERY PARTNERS — RIDER PROFILES
+    // ========================================================
+
+    match /deliveryPartners/{uid} {
+
+      // Administrators can query and inspect the complete fleet.
+      // A rider can only read their own profile.
+      allow read: if isAdmin() || isRiderOwner(uid);
+
+      // Profile creation, editing, suspension, reactivation,
+      // availability and COD balances are backend-managed.
+      allow create, update, delete: if false;
+    }
+
+
+    // ========================================================
+    // 12. DELIVERY ASSIGNMENTS
+    // ========================================================
+
+    match /deliveryAssignments/{assignmentId} {
+
+      // Admins can inspect assignments for fleet management.
+      // Riders can read only assignments belonging to their UID.
+      allow read: if isAdmin() || isAssignedRider();
+
+      // Assignment changes must use authorized backend workflows.
+      allow create, update, delete: if false;
+
+
+      // Internal COD accounting marker.
+      // Never expose or allow client modification.
+      match /_private/{privateId} {
+
+        allow read, write: if false;
+      }
+    }
+
+
+    // ========================================================
+    // 13. RIDER CASH SETTLEMENTS
+    // ========================================================
+
+    match /riderCashSettlements/{settlementId} {
+
+      // Admins can inspect all cash handovers.
+      // Riders can inspect only their own submissions.
+      allow read: if isAdmin() || (
+        isSignedIn() &&
+        resource.data.riderUid == request.auth.uid
+      );
+
+      // Submission and review are handled exclusively by
+      // submitRiderCashHandover and reviewRiderCashSettlement.
+      allow create, update, delete: if false;
+    }
+
+
+    // ========================================================
+    // 14. ADMIN AUDIT LOGS
+    // ========================================================
+
+    match /adminAuditLogs/{logId} {
+
+      allow read: if isAdmin();
+
+      // Audit records are written only by trusted backend code.
+      allow create, update, delete: if false;
+    }
+
+
+    // ========================================================
+    // 15. RIDER ID COUNTERS
+    // ========================================================
+
+    match /counters/{counterId} {
+
+      // Cloud Functions use Firebase Admin SDK.
+      // Browser and Android clients cannot access counters.
+      allow read, write: if false;
+    }
+
+
+    // ========================================================
+    // 16. DEFAULT LOCK
+    // ========================================================
+
+    match /{document=**} {
+
+      allow read, write: if false;
+    }
+  }
+}

@@ -40,6 +40,8 @@ public class SplashActivity extends AppCompatActivity {
                 if (state == CustomerEntryCoordinator.State.ERROR) {
                     if (status != null && message != null) status.setText(message);
                     if (retry != null) retry.setVisibility(View.VISIBLE);
+                } else if (state == CustomerEntryCoordinator.State.ACCOUNT_DELETION_PENDING) {
+                    routeToAccountDeletionPending();
                 } else if (state == CustomerEntryCoordinator.State.SERVICEABILITY_FAILED) {
                     routeToDefaultAddress();
                 } else if (state == CustomerEntryCoordinator.State.PROFILE_REQUIRED) {
@@ -59,6 +61,14 @@ public class SplashActivity extends AppCompatActivity {
                 overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
             }
         });
+    }
+
+    private void routeToAccountDeletionPending() {
+        if (routing) return;
+        routing = true;
+        Intent intent = new Intent(this, AccountDeletionPendingActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
     }
 
     private void routeToProfile() {

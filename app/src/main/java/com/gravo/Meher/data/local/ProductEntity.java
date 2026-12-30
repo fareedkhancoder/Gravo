@@ -29,14 +29,14 @@ public class ProductEntity {
     public Double averageRating;
     public Integer ratingCount;
     public Integer reviewCount;
-    public String reviewMapJson;
-    public String ratingMapJson;
     public String variantTitle;
     public String variantMapJson;
     public double costPrice;
     public String sellerId;
     public String categoryId;
     public String imageUrlsJson;
+    public String tUrl;
+    public String sUrl;
     public String tagsLowercaseJson;
     public boolean isNew;
     public boolean isActive = true;

@@ -644,11 +644,40 @@ exports.verifyRazorpayPayment = orderLifecycle.verifyRazorpayPayment(db);
 exports.razorpayWebhook = orderLifecycle.razorpayWebhook(db);
 exports.cancelOrder = orderLifecycle.cancelOrder(db);
 exports.markOrderDelivered = orderLifecycle.markOrderDelivered(db);
-exports.prepareCheckout = orderLifecycle.prepareCheckout(db);
-exports.confirmCodOrder = orderLifecycle.confirmCodOrder(db);
+
 exports.retryOrderRefund = orderLifecycle.retryOrderRefund(db);
 exports.cancelPendingCheckout = orderLifecycle.cancelPendingCheckout(db);
 exports.updateOrderStatus = orderLifecycle.updateOrderStatus(db);
-exports.releaseExpiredReservations =
-  orderLifecycle.releaseExpiredReservations(db);
+exports.riderUpdateOrderStatus = orderLifecycle.riderUpdateOrderStatus(db);
+exports.confirmOrderReturn = orderLifecycle.confirmOrderReturn(db);
 exports.submitProductReview = orderLifecycle.submitProductReview(db);
+
+// ============================================================
+// RIDER MANAGEMENT — Gravo Admin Portal
+// ============================================================
+
+const riderFunctions = require("./riders");
+
+exports.createDeliveryPartner =
+  riderFunctions.createDeliveryPartner;
+
+exports.updateDeliveryPartnerProfile =
+  riderFunctions.updateDeliveryPartnerProfile;
+
+exports.setDeliveryPartnerAccountStatus =
+  riderFunctions.setDeliveryPartnerAccountStatus;
+
+exports.setDeliveryPartnerAvailability =
+  riderFunctions.setDeliveryPartnerAvailability;
+
+exports.submitRiderCashHandover =
+  riderFunctions.submitRiderCashHandover;
+
+exports.reviewRiderCashSettlement =
+  riderFunctions.reviewRiderCashSettlement;
+
+exports.accountDeliveryAssignmentCod =
+  riderFunctions.accountDeliveryAssignmentCod;
+
+exports.reconcileRiderCodBalance =
+  riderFunctions.reconcileRiderCodBalance;

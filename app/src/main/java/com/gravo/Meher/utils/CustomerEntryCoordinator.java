@@ -34,6 +34,7 @@ public final class CustomerEntryCoordinator {
 
     public enum State {
         UNAUTHENTICATED, AUTHENTICATING, OTP_REQUIRED, AUTHENTICATED,
+        CHECKING_ACCOUNT_DELETION, ACCOUNT_DELETION_PENDING,
         CHECKING_CUSTOMER_PROFILE, PROFILE_REQUIRED, SAVING_PROFILE,
         CHECKING_ADDRESS, ADDRESS_REQUIRED, CHECKING_SERVICEABILITY,
         SERVICEABILITY_FAILED, PRELOADING_HOME, READY, ERROR
@@ -59,19 +60,40 @@ public final class CustomerEntryCoordinator {
         }
         checking = true;
         emit(callback, State.AUTHENTICATED, null);
-        emit(callback, State.CHECKING_CUSTOMER_PROFILE, "Checking your customer profile...");
+        emit(callback, State.CHECKING_ACCOUNT_DELETION, "Checking account status...");
+
         user.reload().addOnSuccessListener(ignored -> {
             FirebaseUser refreshed = auth.getCurrentUser();
             if (refreshed == null || !user.getUid().equals(refreshed.getUid())) {
                 fail(callback, "Your sign-in session expired. Please sign in again.");
                 return;
             }
-            verifyProfileAndAddressInParallel(refreshed, callback);
+            checkAccountDeletionAndProceed(refreshed, callback);
         }).addOnFailureListener(error -> fail(callback,
                 "We couldn't verify your sign-in session. Check your connection and retry."));
     }
 
+    private void checkAccountDeletionAndProceed(FirebaseUser user, Callback callback) {
+        firestore.collection("accountDeletionRequest")
+                .document(user.getUid())
+                .get(com.google.firebase.firestore.Source.SERVER)
+                .addOnSuccessListener(documentSnapshot -> {
+                    if (!activeUser(user)) { finish(); return; }
+                    if (documentSnapshot.exists() && "pending".equals(documentSnapshot.getString("status"))) {
+                        finish();
+                        emit(callback, State.ACCOUNT_DELETION_PENDING, "Your account deletion request is pending.");
+                        return;
+                    }
+                    verifyProfileAndAddressInParallel(user, callback);
+                })
+                .addOnFailureListener(error -> {
+                    // Non-fatal if accountDeletionRequest query fails offline/network issue, proceed with profile/address
+                    verifyProfileAndAddressInParallel(user, callback);
+                });
+    }
+
     private void verifyProfileAndAddressInParallel(FirebaseUser user, Callback callback) {
+        emit(callback, State.CHECKING_CUSTOMER_PROFILE, "Checking your customer profile...");
         Task<CustomerProfileRepository.Profile> profileTask = profiles.ensureCustomerDocument(user);
         Task<QuerySnapshot> addressTask = firestore.collection("users").document(user.getUid())
                 .collection("addresses").get(com.google.firebase.firestore.Source.SERVER);

@@ -181,15 +181,20 @@ public final class StartupPreloadCoordinator {
             productBatches.add(new ArrayList<>(productBatch.subList(
                     start, Math.min(start + 25, productBatch.size()))));
         }
-        AtomicInteger pendingData = new AtomicInteger(2 + productBatches.size());
+
+        // Accurately calculate total expected requests: product batches + banners request (if any) + categories request
+        int totalRequests = productBatches.size() + 1 + (banners.isEmpty() ? 0 : 1);
+        AtomicInteger pendingData = new AtomicInteger(totalRequests);
         AtomicBoolean dataFinished = new AtomicBoolean(false);
-        AtomicBoolean dataFailed = new AtomicBoolean(false);
+        AtomicBoolean criticalFailure = new AtomicBoolean(false);
+
         List<Product> products = new ArrayList<>();
         List<Banner> loadedBanners = new ArrayList<>();
         List<Category> categories = new ArrayList<>();
+
         Runnable oneDataRequestFinished = () -> {
             if (pendingData.decrementAndGet() == 0 && dataFinished.compareAndSet(false, true)) {
-                if (dataFailed.get()) {
+                if (criticalFailure.get() && categories.isEmpty() && products.isEmpty()) {
                     finishFailure(callback, requestGeneration,
                             "We couldn't load your Gravo storefront. Check your connection and retry.");
                 } else {
@@ -199,6 +204,11 @@ public final class StartupPreloadCoordinator {
             }
         };
 
+        if (productBatches.isEmpty()) {
+            // If no products in pincode doc, decrement count for product batch
+            // (handled by totalRequests logic)
+        }
+
         for (List<String> batch : productBatches) {
             repository.getProducts(batch, new ProductRepository.ProductsCallback() {
                 @Override public void onSuccess(List<Product> value) {
@@ -206,28 +216,33 @@ public final class StartupPreloadCoordinator {
                     oneDataRequestFinished.run();
                 }
                 @Override public void onFailure(Exception error) {
-                    dataFailed.set(true);
+                    Log.w(TAG, "Product batch load failed non-fatally", error);
                     oneDataRequestFinished.run();
                 }
             });
         }
-        repository.getBanners(banners, new ProductRepository.BannersCallback() {
-            @Override public void onSuccess(List<Banner> value) {
-                if (value != null) loadedBanners.addAll(value);
-                oneDataRequestFinished.run();
-            }
-            @Override public void onFailure(Exception error) {
-                dataFailed.set(true);
-                oneDataRequestFinished.run();
-            }
-        });
+
+        if (!banners.isEmpty()) {
+            repository.getBanners(banners, new ProductRepository.BannersCallback() {
+                @Override public void onSuccess(List<Banner> value) {
+                    if (value != null) loadedBanners.addAll(value);
+                    oneDataRequestFinished.run();
+                }
+                @Override public void onFailure(Exception error) {
+                    Log.w(TAG, "Banner load failed non-fatally", error);
+                    oneDataRequestFinished.run();
+                }
+            });
+        }
+
         repository.getCategories(new ProductRepository.CategoriesCallback() {
             @Override public void onSuccess(List<Category> value) {
                 if (value != null) categories.addAll(value);
                 oneDataRequestFinished.run();
             }
             @Override public void onFailure(Exception error) {
-                dataFailed.set(true);
+                Log.w(TAG, "Categories load failed", error);
+                criticalFailure.set(true);
                 oneDataRequestFinished.run();
             }
         });
@@ -253,9 +268,11 @@ public final class StartupPreloadCoordinator {
 
         int productCount = 0;
         for (Product product : products) {
-            if (product != null && product.getImageUrls() != null
-                    && !product.getImageUrls().isEmpty() && productCount++ < PRIORITY_PRODUCT_LIMIT) {
-                addUrl(imageUrls, product.getImageUrls().get(0));
+            if (product != null && productCount++ < PRIORITY_PRODUCT_LIMIT) {
+                String thumbUrl = product.getThumbnailUrl();
+                if (thumbUrl != null) {
+                    addUrl(imageUrls, thumbUrl);
+                }
             }
         }
 

@@ -10,7 +10,9 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import android.graphics.drawable.Drawable;
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.RequestBuilder;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.RequestOptions;
 import com.gravo.Meher.models.Product;
@@ -59,15 +61,35 @@ public class TimeSpentProductAdapter extends RecyclerView.Adapter<TimeSpentProdu
 
         // Image
         if (holder.productImage != null) {
-            String imageUrl = null;
-            if (product.getImageUrls() != null && !product.getImageUrls().isEmpty()) {
-                imageUrl = product.getImageUrls().get(0);
-            }
+            Glide.with(holder.productImage).clear(holder.productImage);
+            String primaryUrl = product.getTUrl();
+            List<String> imageUrls = product.getImageUrls();
+            String fallbackUrl = (imageUrls != null && !imageUrls.isEmpty()) ? imageUrls.get(0) : null;
 
-            Glide.with(holder.productImage)
-                    .load(imageUrl)
-                    .apply(imageOptions)
-                    .into(holder.productImage);
+            if (primaryUrl != null && !primaryUrl.trim().isEmpty()) {
+                String cleanPrimary = primaryUrl.trim();
+                RequestBuilder<Drawable> mainRequest = Glide.with(holder.productImage)
+                        .asDrawable()
+                        .load(cleanPrimary)
+                        .apply(imageOptions);
+
+                if (fallbackUrl != null && !fallbackUrl.trim().isEmpty() && !fallbackUrl.trim().equals(cleanPrimary)) {
+                    RequestBuilder<Drawable> fallbackRequest = Glide.with(holder.productImage)
+                            .asDrawable()
+                            .load(fallbackUrl.trim())
+                            .apply(imageOptions);
+                    mainRequest = mainRequest.error(fallbackRequest);
+                }
+
+                mainRequest.into(holder.productImage);
+            } else if (fallbackUrl != null && !fallbackUrl.trim().isEmpty()) {
+                Glide.with(holder.productImage)
+                        .load(fallbackUrl.trim())
+                        .apply(imageOptions)
+                        .into(holder.productImage);
+            } else {
+                holder.productImage.setImageResource(R.drawable.placeholder);
+            }
         }
 
         holder.itemView.setOnClickListener(v -> {

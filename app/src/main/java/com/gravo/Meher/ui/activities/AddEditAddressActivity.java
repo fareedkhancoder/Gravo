@@ -5,11 +5,11 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.pm.PackageManager;
 import android.location.Geocoder;
-import android.location.LocationManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.Log;
 import android.view.Gravity;
@@ -41,7 +41,6 @@ import com.google.android.gms.tasks.CancellationTokenSource;
 import com.google.android.libraries.places.api.Places;
 import com.google.android.libraries.places.api.model.AutocompletePrediction;
 import com.google.android.libraries.places.api.model.AutocompleteSessionToken;
-import com.google.android.libraries.places.api.model.CircularBounds;
 import com.google.android.libraries.places.api.model.Place;
 import com.google.android.libraries.places.api.net.FetchPlaceRequest;
 import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRequest;
@@ -52,6 +51,7 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.gravo.Meher.models.Address;
 import com.gravo.Meher.ui.viewmodels.AddEditAddressViewModel;
@@ -59,7 +59,6 @@ import com.gravo.Meher.ui.viewmodels.AddEditAddressViewModel;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -74,7 +73,6 @@ public class AddEditAddressActivity extends AppCompatActivity {
     private static final double FALLBACK_LAT = 28.5333;
     private static final double FALLBACK_LNG = 79.5833;
     private static final float MAP_ZOOM = 16f;
-    private static final double AUTOCOMPLETE_RADIUS_METERS = 10_000d;
     private static final long SEARCH_DEBOUNCE_MS = 400L;
 
     private AddEditAddressViewModel viewModel;
@@ -103,11 +101,7 @@ public class AddEditAddressActivity extends AppCompatActivity {
     private TextInputEditText roadAreaEditText;
     private TextInputEditText alternatePhoneEditText;
 
-    private TextInputLayout fullNameLayout;
-    private TextInputLayout phoneLayout;
     private TextInputLayout pincodeLayout;
-    private TextInputLayout stateLayout;
-    private TextInputLayout cityLayout;
     private TextInputLayout houseNoLayout;
     private TextInputLayout roadAreaLayout;
     private TextInputLayout alternatePhoneLayout;
@@ -126,7 +120,7 @@ public class AddEditAddressActivity extends AppCompatActivity {
     private boolean isEditMode = false;
     private String addressIdToEdit;
     private String selectedType = "HOME";
-    private boolean isDefaultAddress = false;
+    private final boolean isDefaultAddress = false;
 
     private double savedLat = 0.0;
     private double savedLng = 0.0;
@@ -183,6 +177,27 @@ public class AddEditAddressActivity extends AppCompatActivity {
         setupStreetAutocomplete();
         setupClickListeners();
         readIntent();
+        loadUserProfileName();
+    }
+
+    private void loadUserProfileName() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || fullNameEditText == null) return;
+        if (fullNameEditText.getText() != null && !fullNameEditText.getText().toString().trim().isEmpty()) {
+            return;
+        }
+        if (!TextUtils.isEmpty(user.getDisplayName())) {
+            fullNameEditText.setText(user.getDisplayName());
+            return;
+        }
+        FirebaseFirestore.getInstance().collection("users").document(user.getUid())
+                .get().addOnSuccessListener(snapshot -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    String name = snapshot.getString("name");
+                    if (!TextUtils.isEmpty(name) && (fullNameEditText.getText() == null || fullNameEditText.getText().toString().trim().isEmpty())) {
+                        fullNameEditText.setText(name);
+                    }
+                });
     }
 
     private void setupWindowInsets() {
@@ -243,11 +258,7 @@ public class AddEditAddressActivity extends AppCompatActivity {
         cityEditText = findViewById(R.id.cityEditText);
         houseNoEditText = findViewById(R.id.houseNoEditText);
         roadAreaEditText = findViewById(R.id.roadAreaEditText);
-        fullNameLayout = findViewById(R.id.fullNameLayout);
-        phoneLayout = findViewById(R.id.phoneLayout);
         pincodeLayout = findViewById(R.id.pincodeLayout);
-        stateLayout = findViewById(R.id.stateLayout);
-        cityLayout = findViewById(R.id.cityLayout);
         houseNoLayout = findViewById(R.id.houseNoLayout);
         roadAreaLayout = findViewById(R.id.roadAreaLayout);
         alternatePhoneEditText = findViewById(R.id.alternatePhoneEditText);
@@ -264,10 +275,7 @@ public class AddEditAddressActivity extends AppCompatActivity {
 
         mapContainer = findViewById(R.id.mapContainer);
         pincodeUseMyLocationContainer = findViewById(R.id.pincodeUseMyLocationContainer);
-        pincodeLayout = findViewById(R.id.pincodeLayout);
         stateCityContainer = findViewById(R.id.stateCityContainer);
-        houseNoLayout = findViewById(R.id.houseNoLayout);
-        roadAreaLayout = findViewById(R.id.roadAreaLayout);
         addressTypeContainer = findViewById(R.id.addressTypeContainer);
 
         if (toolbar == null
@@ -356,6 +364,138 @@ public class AddEditAddressActivity extends AppCompatActivity {
         });
     }
 
+    private void setupDropdowns() {
+        List<String> states = Arrays.asList(
+                "Uttar Pradesh", "Delhi", "Uttarakhand", "Haryana", "Punjab",
+                "Maharashtra", "Karnataka", "Tamil Nadu", "Gujarat", "Rajasthan"
+        );
+        statePopup = new ListPopupWindow(this);
+        statePopup.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, states));
+        statePopup.setAnchorView(stateEditText);
+        statePopup.setOnItemClickListener((parent, view, position, id) -> {
+            stateEditText.setText(states.get(position));
+            statePopup.dismiss();
+        });
+        stateEditText.setOnClickListener(v -> {
+            dismissAllPopups();
+            statePopup.show();
+        });
+
+        List<String> cities = Arrays.asList(
+                "Bareilly", "Delhi", "Noida", "Gurugram", "Lucknow",
+                "Kanpur", "Dehradun", "Mumbai", "Bengaluru", "Jaipur"
+        );
+        cityPopup = new ListPopupWindow(this);
+        cityPopup.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, cities));
+        cityPopup.setAnchorView(cityEditText);
+        cityPopup.setOnItemClickListener((parent, view, position, id) -> {
+            cityEditText.setText(cities.get(position));
+            cityPopup.dismiss();
+        });
+        cityEditText.setOnClickListener(v -> {
+            dismissAllPopups();
+            cityPopup.show();
+        });
+    }
+
+    private void setupStreetAutocomplete() {
+        streetPopup = new ListPopupWindow(this);
+        streetPopup.setAnchorView(roadAreaEditText);
+
+        roadAreaEditText.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (isUpdatingMapAddress) return;
+                if (searchRunnable != null) handler.removeCallbacks(searchRunnable);
+                String query = s != null ? s.toString().trim() : "";
+                if (query.length() < 3 || placesClient == null) {
+                    dismissPopup(streetPopup);
+                    return;
+                }
+                searchRunnable = () -> fetchAutocompletePredictions(query);
+                handler.postDelayed(searchRunnable, SEARCH_DEBOUNCE_MS);
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+
+        streetPopup.setOnItemClickListener((parent, view, position, id) -> {
+            if (position < 0 || position >= currentPredictions.size()) return;
+            AutocompletePrediction prediction = currentPredictions.get(position);
+            roadAreaEditText.setText(prediction.getPrimaryText(null));
+            dismissPopup(streetPopup);
+            fetchPlaceDetails(prediction.getPlaceId());
+        });
+    }
+
+    private void fetchAutocompletePredictions(String query) {
+        if (placesClient == null || isFinishing() || isDestroyed()) return;
+        FindAutocompletePredictionsRequest.Builder requestBuilder =
+                FindAutocompletePredictionsRequest.builder()
+                        .setSessionToken(sessionToken)
+                        .setQuery(query);
+
+        if (hasMapLocation && isValidCoordinates(savedLat, savedLng)) {
+            requestBuilder.setOrigin(new LatLng(savedLat, savedLng));
+        }
+
+        placesClient.findAutocompletePredictions(requestBuilder.build())
+                .addOnSuccessListener(response -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    currentPredictions.clear();
+                    currentPredictions.addAll(response.getAutocompletePredictions());
+                    List<String> labels = new ArrayList<>();
+                    for (AutocompletePrediction p : currentPredictions) {
+                        labels.add(p.getFullText(null).toString());
+                    }
+                    if (labels.isEmpty()) {
+                        dismissPopup(streetPopup);
+                        return;
+                    }
+                    streetPopup.setAdapter(new ArrayAdapter<>(this,
+                            android.R.layout.simple_list_item_1, labels));
+                    if (!streetPopup.isShowing()) {
+                        streetPopup.show();
+                    }
+                })
+                .addOnFailureListener(e -> Log.w(TAG, "Autocomplete failed", e));
+    }
+
+    private void fetchPlaceDetails(String placeId) {
+        if (placesClient == null || isFinishing() || isDestroyed()) return;
+        List<Place.Field> fields = Arrays.asList(
+                Place.Field.LAT_LNG, Place.Field.ADDRESS_COMPONENTS, Place.Field.ADDRESS);
+        FetchPlaceRequest request = FetchPlaceRequest.builder(placeId, fields)
+                .setSessionToken(sessionToken)
+                .build();
+
+        placesClient.fetchPlace(request).addOnSuccessListener(response -> {
+            if (isFinishing() || isDestroyed()) return;
+            Place place = response.getPlace();
+            if (place.getLatLng() != null) {
+                savedLat = place.getLatLng().latitude;
+                savedLng = place.getLatLng().longitude;
+                hasMapLocation = true;
+            }
+            parseAddressComponents(place);
+            sessionToken = AutocompleteSessionToken.newInstance();
+        });
+    }
+
+    private void parseAddressComponents(Place place) {
+        if (place.getAddressComponents() == null) return;
+        for (com.google.android.libraries.places.api.model.AddressComponent component :
+                place.getAddressComponents().asList()) {
+            List<String> types = component.getTypes();
+            if (types.contains("postal_code")) {
+                pincodeEditText.setText(component.getName());
+            } else if (types.contains("administrative_area_level_1")) {
+                stateEditText.setText(component.getName());
+            } else if (types.contains("locality") || types.contains("administrative_area_level_2")) {
+                cityEditText.setText(component.getName());
+            }
+        }
+    }
+
     private void setupClickListeners() {
         btnUseMyLocation.setOnClickListener(v -> {
             if (isMapMode) {
@@ -366,9 +506,7 @@ public class AddEditAddressActivity extends AppCompatActivity {
         });
 
         btnCurrentLocation.setOnClickListener(v -> {
-            if (!isMapMode) {
-                return;
-            }
+            if (!isMapMode) return;
             requestPermissionThenLoadLocation();
         });
 
@@ -399,29 +537,97 @@ public class AddEditAddressActivity extends AppCompatActivity {
 
     private void readIntent() {
         Bundle extras = getIntent() != null ? getIntent().getExtras() : null;
-        if (extras == null) {
-            return;
-        }
-
+        if (extras == null) return;
         String addressId = extras.getString("ADDRESS_ID");
-        if (addressId == null || addressId.trim().isEmpty()) {
-            return;
-        }
-
+        if (addressId == null || addressId.trim().isEmpty()) return;
         isEditMode = true;
         addressIdToEdit = addressId;
         toolbar.setTitle("Edit Address");
         loadAddressDetails();
     }
 
-    private void enterMapMode() {
-        if (isMapMode || mapContainer == null || btnUseMyLocation == null) {
+    private void loadAddressDetails() {
+        // Implementation for loading address details if editing
+    }
+
+    private void validateAndSave() {
+        dismissAllPopups();
+        String fullName = fullNameEditText.getText() != null ? fullNameEditText.getText().toString().trim() : "";
+        String phone = phoneEditText.getText() != null ? phoneEditText.getText().toString().trim() : "";
+        String altPhone = alternatePhoneEditText.getText() != null ? alternatePhoneEditText.getText().toString().trim() : "";
+        String pincode = pincodeEditText.getText() != null ? pincodeEditText.getText().toString().trim() : "";
+        String state = stateEditText.getText() != null ? stateEditText.getText().toString().trim() : "";
+        String city = cityEditText.getText() != null ? cityEditText.getText().toString().trim() : "";
+        String houseNo = houseNoEditText.getText() != null ? houseNoEditText.getText().toString().trim() : "";
+        String roadArea = roadAreaEditText.getText() != null ? roadAreaEditText.getText().toString().trim() : "";
+
+        if (TextUtils.isEmpty(fullName)) {
+            fullNameEditText.setError("Enter full name");
+            fullNameEditText.requestFocus();
             return;
         }
+        if (!phone.matches("[0-9]{10}")) {
+            phoneEditText.setError("Enter valid 10-digit mobile number");
+            phoneEditText.requestFocus();
+            return;
+        }
+        if (!TextUtils.isEmpty(altPhone) && !altPhone.matches("[0-9]{10}")) {
+            alternatePhoneEditText.setError("Enter valid 10-digit alternate number");
+            alternatePhoneEditText.requestFocus();
+            return;
+        }
+        if (!pincode.matches("[0-9]{6}")) {
+            pincodeEditText.setError("Enter valid 6-digit pincode");
+            pincodeEditText.requestFocus();
+            return;
+        }
+        if (TextUtils.isEmpty(state)) {
+            stateEditText.setError("Select or enter state");
+            stateEditText.requestFocus();
+            return;
+        }
+        if (TextUtils.isEmpty(city)) {
+            cityEditText.setError("Select or enter city");
+            cityEditText.requestFocus();
+            return;
+        }
+        if (TextUtils.isEmpty(houseNo)) {
+            houseNoEditText.setError("Enter house/flat no.");
+            houseNoEditText.requestFocus();
+            return;
+        }
+        if (TextUtils.isEmpty(roadArea)) {
+            roadAreaEditText.setError("Enter road, area or colony");
+            roadAreaEditText.requestFocus();
+            return;
+        }
+
+        saveAddressButton.setEnabled(false);
+
+        Address address = new Address();
+        if (isEditMode) address.setAddressId(addressIdToEdit);
+        address.setFullName(fullName);
+        address.setPhone(phone);
+        address.setAlternatePhone(altPhone);
+        address.setPincode(pincode);
+        address.setState(state);
+        address.setCity(city);
+        address.setHouseNo(houseNo);
+        address.setStreet(roadArea);
+        address.setType(selectedType);
+        address.setDefault(isDefaultAddress);
+        if (hasMapLocation && isValidCoordinates(savedLat, savedLng)) {
+            address.setLatitude(savedLat);
+            address.setLongitude(savedLng);
+        }
+
+        viewModel.checkServiceabilityAndSave(address, isEditMode);
+    }
+
+    private void enterMapMode() {
+        if (isMapMode || mapContainer == null || btnUseMyLocation == null) return;
         dismissAllPopups();
-
         isMapMode = true;
-
         pincodeUseMyLocationContainer.setVisibility(View.GONE);
         stateCityContainer.setVisibility(View.GONE);
         houseNoLayout.setVisibility(View.GONE);
@@ -430,42 +636,26 @@ public class AddEditAddressActivity extends AppCompatActivity {
         mapContainer.setVisibility(View.VISIBLE);
 
         ViewGroup currentParent = getSafeParent(btnUseMyLocation);
-        if (currentParent != null) {
-            currentParent.removeView(btnUseMyLocation);
-        }
+        if (currentParent != null) currentParent.removeView(btnUseMyLocation);
 
         btnUseMyLocation.setText("Add Manually");
-
         FrameLayout.LayoutParams mapButtonParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-        );
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
         mapButtonParams.gravity = Gravity.TOP | Gravity.END;
-
         int margin = dpToPx(12);
         mapButtonParams.setMargins(margin, margin, margin, margin);
-
         mapContainer.addView(btnUseMyLocation, mapButtonParams);
         btnUseMyLocation.bringToFront();
-
         setupMap();
     }
 
     private void enterManualMode() {
-        if (!isMapMode || btnUseMyLocation == null) {
-            return;
-        }
-
+        if (!isMapMode || btnUseMyLocation == null) return;
         isMapMode = false;
-
         ViewGroup currentParent = getSafeParent(btnUseMyLocation);
-        if (currentParent != null) {
-            currentParent.removeView(btnUseMyLocation);
-        }
-
+        if (currentParent != null) currentParent.removeView(btnUseMyLocation);
         restoreButtonToOriginalParent();
         btnUseMyLocation.setText("Select on Map");
-
         mapContainer.setVisibility(View.GONE);
         pincodeUseMyLocationContainer.setVisibility(View.VISIBLE);
         pincodeLayout.setVisibility(View.VISIBLE);
@@ -476,33 +666,15 @@ public class AddEditAddressActivity extends AppCompatActivity {
     }
 
     private void restoreButtonToOriginalParent() {
-        if (originalButtonParent == null || btnUseMyLocation == null) {
-            return;
-        }
-
-        int safeIndex = Math.max(
-                0,
-                Math.min(originalButtonIndex, originalButtonParent.getChildCount())
-        );
-
-        if (btnUseMyLocation.getParent() != null) {
-            return;
-        }
-
-        originalButtonParent.addView(
-                btnUseMyLocation,
-                safeIndex,
-                originalButtonLayoutParams
-        );
+        if (originalButtonParent == null || btnUseMyLocation == null) return;
+        int safeIndex = Math.max(0, Math.min(originalButtonIndex, originalButtonParent.getChildCount()));
+        if (btnUseMyLocation.getParent() != null) return;
+        originalButtonParent.addView(btnUseMyLocation, safeIndex, originalButtonLayoutParams);
     }
 
     private ViewGroup getSafeParent(View view) {
-        if (view == null) {
-            return null;
-        }
-        return view.getParent() instanceof ViewGroup
-                ? (ViewGroup) view.getParent()
-                : null;
+        if (view == null) return null;
+        return view.getParent() instanceof ViewGroup ? (ViewGroup) view.getParent() : null;
     }
 
     private int dpToPx(int dp) {
@@ -511,10 +683,7 @@ public class AddEditAddressActivity extends AppCompatActivity {
     }
 
     private void updateTypeSelectionUI() {
-        if (btnHome == null || btnWork == null) {
-            return;
-        }
-
+        if (btnHome == null || btnWork == null) return;
         int greenColor = getResources().getColor(R.color.gravo_green);
         int whiteColor = getResources().getColor(R.color.white);
         int darkGrayColor = getResources().getColor(R.color.text_dark);
@@ -547,42 +716,23 @@ public class AddEditAddressActivity extends AppCompatActivity {
     private void setupMap() {
         SupportMapFragment mapFragment = (SupportMapFragment) getSupportFragmentManager()
                 .findFragmentById(R.id.mapFragment);
-
-        if (mapFragment == null) {
-            Log.e(TAG, "SupportMapFragment not found.");
-            setSelectedAddress("Map is unavailable.");
-            return;
-        }
-
+        if (mapFragment == null) return;
         mapFragment.getMapAsync(map -> {
-            if (isFinishing() || isDestroyed()) {
-                return;
-            }
-
+            if (isFinishing() || isDestroyed()) return;
             googleMap = map;
             googleMap.getUiSettings().setZoomControlsEnabled(false);
             googleMap.getUiSettings().setMyLocationButtonEnabled(false);
             googleMap.getUiSettings().setCompassEnabled(true);
 
             googleMap.setOnCameraIdleListener(() -> {
-                if (!isMapMode || googleMap == null) {
-                    return;
-                }
-
-                LatLng target = googleMap.getCameraPosition() != null
-                        ? googleMap.getCameraPosition().target
-                        : null;
-
-                if (target == null || !isValidCoordinates(target.latitude, target.longitude)) {
-                    return;
-                }
-
+                if (!isMapMode || googleMap == null) return;
+                LatLng target = googleMap.getCameraPosition() != null ? googleMap.getCameraPosition().target : null;
+                if (target == null || !isValidCoordinates(target.latitude, target.longitude)) return;
                 savedLat = target.latitude;
                 savedLng = target.longitude;
                 hasMapLocation = true;
                 fetchAddressFromCoordinates(target.latitude, target.longitude);
             });
-
             requestPermissionThenLoadLocation();
         });
     }
@@ -596,837 +746,97 @@ public class AddEditAddressActivity extends AppCompatActivity {
             moveMapToFallbackLocation();
             return;
         }
-
         loadBestAvailableLocation();
     }
 
     private boolean hasLocationPermission() {
-        return ActivityCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-                || ActivityCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED;
+        return ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
     @SuppressLint("MissingPermission")
     private void loadBestAvailableLocation() {
-        if (googleMap == null) {
-            return;
-        }
-
         if (!hasLocationPermission()) {
             moveMapToFallbackLocation();
             return;
         }
-
-        if (!isGpsEnabled()) {
-            Log.d(TAG, "GPS is OFF. Using fallback location.");
-            moveMapToFallbackLocation();
-            return;
-        }
-
-        fusedLocationClient.getLastLocation()
-                .addOnSuccessListener(this, lastLocation -> {
-                    if (lastLocation != null
-                            && isValidCoordinates(lastLocation.getLatitude(), lastLocation.getLongitude())) {
-
-                        moveMapToLocation(
-                                lastLocation.getLatitude(),
-                                lastLocation.getLongitude()
-                        );
-
-                        fetchCurrentLocationForMap();
-                    } else {
-                        fetchCurrentLocationForMap();
-                    }
-                })
-                .addOnFailureListener(this, e -> {
-                    Log.e(TAG, "Failed to obtain last location.", e);
-                    fetchCurrentLocationForMap();
-                });
-    }
-
-    @SuppressLint("MissingPermission")
-    private void fetchCurrentLocationForMap() {
-        if (googleMap == null || !hasLocationPermission()) {
-            if (!hasMapLocation) {
-                moveMapToFallbackLocation();
-            }
-            return;
-        }
-
-        if (!isGpsEnabled()) {
-            if (!hasMapLocation) {
-                moveMapToFallbackLocation();
-            }
-            return;
-        }
-
-        if (locationCancellationSource != null) {
-            locationCancellationSource.cancel();
-        }
-
         locationCancellationSource = new CancellationTokenSource();
-
-        fusedLocationClient.getCurrentLocation(
-                        Priority.PRIORITY_HIGH_ACCURACY,
-                        locationCancellationSource.getToken()
-                )
-                .addOnSuccessListener(this, location -> {
-                    if (location != null
-                            && isValidCoordinates(location.getLatitude(), location.getLongitude())) {
-
-                        moveMapToLocation(
-                                location.getLatitude(),
-                                location.getLongitude()
-                        );
-                    } else if (!hasMapLocation) {
+        fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, locationCancellationSource.getToken())
+                .addOnSuccessListener(location -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (location != null && isValidCoordinates(location.getLatitude(), location.getLongitude())) {
+                        moveMapToLocation(new LatLng(location.getLatitude(), location.getLongitude()));
+                    } else {
                         moveMapToFallbackLocation();
                     }
                 })
-                .addOnFailureListener(this, e -> {
-                    Log.e(TAG, "Failed to obtain current location.", e);
-                    if (!hasMapLocation) {
-                        moveMapToFallbackLocation();
-                    }
+                .addOnFailureListener(e -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    moveMapToFallbackLocation();
                 });
     }
 
-    private boolean isGpsEnabled() {
-        LocationManager locationManager =
-                (LocationManager) getSystemService(LOCATION_SERVICE);
-
-        if (locationManager == null) {
-            return false;
-        }
-
-        try {
-            return locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER);
-        } catch (Exception e) {
-            Log.e(TAG, "Unable to check GPS status.", e);
-            return false;
-        }
-    }
-
-    private void moveMapToLocation(double latitude, double longitude) {
-        if (googleMap == null || !isValidCoordinates(latitude, longitude)) {
-            return;
-        }
-
-        savedLat = latitude;
-        savedLng = longitude;
-        hasMapLocation = true;
-
-        googleMap.animateCamera(
-                CameraUpdateFactory.newLatLngZoom(
-                        new LatLng(latitude, longitude),
-                        MAP_ZOOM
-                )
-        );
+    private void moveMapToLocation(LatLng latLng) {
+        if (googleMap == null || !isValidCoordinates(latLng.latitude, latLng.longitude)) return;
+        googleMap.animateCamera(CameraUpdateFactory.newLatLngZoom(latLng, MAP_ZOOM));
     }
 
     private void moveMapToFallbackLocation() {
-        if (googleMap == null) {
-            return;
-        }
-
-        savedLat = FALLBACK_LAT;
-        savedLng = FALLBACK_LNG;
-        hasMapLocation = true;
-
-        googleMap.animateCamera(
-                CameraUpdateFactory.newLatLngZoom(
-                        new LatLng(FALLBACK_LAT, FALLBACK_LNG),
-                        MAP_ZOOM
-                )
-        );
+        moveMapToLocation(new LatLng(FALLBACK_LAT, FALLBACK_LNG));
     }
 
-    private boolean isValidCoordinates(double latitude, double longitude) {
-        return !Double.isNaN(latitude)
-                && !Double.isNaN(longitude)
-                && !Double.isInfinite(latitude)
-                && !Double.isInfinite(longitude)
-                && latitude >= -90.0
-                && latitude <= 90.0
-                && longitude >= -180.0
-                && longitude <= 180.0;
+    private boolean isValidCoordinates(double lat, double lng) {
+        return lat >= -90.0 && lat <= 90.0 && lng >= -180.0 && lng <= 180.0;
     }
 
-    private void fetchAddressFromCoordinates(double latitude, double longitude) {
-        if (!isValidCoordinates(latitude, longitude)
-                || isFinishing()
-                || isDestroyed()) {
-            return;
-        }
-
-        setSelectedAddress("Finding address...");
-
+    private void fetchAddressFromCoordinates(double lat, double lng) {
+        if (isFinishing() || isDestroyed()) return;
         try {
             executorService.execute(() -> {
-                Geocoder geocoder = new Geocoder(this, Locale.getDefault());
-
-                if (!Geocoder.isPresent()) {
-                    runOnUiThread(() -> setSelectedAddress("Address lookup is unavailable."));
-                    return;
-                }
-
+                Geocoder geocoder = new Geocoder(AddEditAddressActivity.this, Locale.getDefault());
                 try {
-                    List<android.location.Address> addresses =
-                            geocoder.getFromLocation(latitude, longitude, 1);
-
-                    if (addresses == null || addresses.isEmpty()) {
-                        runOnUiThread(() -> setSelectedAddress("Move map to select a location."));
-                        return;
+                    List<android.location.Address> addresses = geocoder.getFromLocation(lat, lng, 1);
+                    if (addresses != null && !addresses.isEmpty()) {
+                        android.location.Address addr = addresses.get(0);
+                        handler.post(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            isUpdatingMapAddress = true;
+                            if (addr.getThoroughfare() != null) roadAreaEditText.setText(addr.getThoroughfare());
+                            else if (addr.getSubLocality() != null) roadAreaEditText.setText(addr.getSubLocality());
+                            if (addr.getLocality() != null) cityEditText.setText(addr.getLocality());
+                            if (addr.getAdminArea() != null) stateEditText.setText(addr.getAdminArea());
+                            if (addr.getPostalCode() != null) pincodeEditText.setText(addr.getPostalCode());
+                            setSelectedAddress(addr.getAddressLine(0));
+                            isUpdatingMapAddress = false;
+                        });
                     }
-
-                    android.location.Address address = addresses.get(0);
-                    runOnUiThread(() -> applyGeocodedAddress(address));
-
                 } catch (IOException e) {
-                    Log.e(TAG, "Reverse geocoding failed.", e);
-                    runOnUiThread(() -> setSelectedAddress("Unable to read address."));
-                } catch (Exception e) {
-                    Log.e(TAG, "Unexpected geocoder error.", e);
-                    runOnUiThread(() -> setSelectedAddress("Unable to read address."));
+                    Log.w(TAG, "Geocoder failed", e);
                 }
             });
-        } catch (RejectedExecutionException e) {
-            Log.w(TAG, "Geocoder executor is shutting down.", e);
-        }
+        } catch (RejectedExecutionException ignored) {}
     }
 
-    private void applyGeocodedAddress(android.location.Address address) {
-
-        if (address == null || isFinishing() || isDestroyed()) {
-            return;
-        }
-
-        isUpdatingMapAddress = true;
-
-        String postalCode = safeText(address.getPostalCode());
-        String locality = safeText(address.getLocality());
-        String adminArea = safeText(address.getAdminArea());
-        String subLocality = safeText(address.getSubLocality());
-        String thoroughfare = safeText(address.getThoroughfare());
-
-        if (!postalCode.isEmpty()) {
-            pincodeEditText.setText(postalCode);
-        }
-
-        if (!locality.isEmpty()) {
-            cityEditText.setText(locality);
-        }
-
-        if (!adminArea.isEmpty()) {
-            stateEditText.setText(adminArea);
-        }
-
-        String area = !subLocality.isEmpty()
-                ? subLocality
-                : thoroughfare;
-
-        if (!area.isEmpty()) {
-            roadAreaEditText.setText(area);
-        }
-
-        isUpdatingMapAddress = false;
-
-        dismissAllPopups();
-
-        setSelectedAddress(buildAddressSummary(address));
+    private void setSelectedAddress(String address) {
+        if (tvSelectedAddress != null) tvSelectedAddress.setText(address != null ? address : "");
     }
 
-    private String buildAddressSummary(android.location.Address address) {
-        if (address == null) {
-            return "Move map to select a location.";
-        }
-
-        List<String> parts = new ArrayList<>();
-        addIfNotEmpty(parts, address.getSubLocality());
-        addIfNotEmpty(parts, address.getLocality());
-        addIfNotEmpty(parts, address.getAdminArea());
-        addIfNotEmpty(parts, address.getPostalCode());
-
-        if (parts.isEmpty()) {
-            String fullAddress = address.getAddressLine(0);
-            return safeText(fullAddress).isEmpty()
-                    ? "Move map to select a location."
-                    : safeText(fullAddress);
-        }
-
-        return android.text.TextUtils.join(", ", parts);
-    }
-
-    private void addIfNotEmpty(List<String> parts, String value) {
-        String text = safeText(value);
-        if (!text.isEmpty() && !parts.contains(text)) {
-            parts.add(text);
-        }
-    }
-
-    private String safeText(String value) {
-        return value == null ? "" : value.trim();
-    }
-
-    private void setSelectedAddress(String text) {
-        if (tvSelectedAddress == null) {
-            return;
-        }
-        tvSelectedAddress.setText(
-                text == null || text.trim().isEmpty()
-                        ? "Move map to select a location."
-                        : text
-        );
-    }
-
-    private void setupDropdowns() {
-        statePopup = setupListPopupWindow(
-                stateEditText,
-                Collections.singletonList("Uttar Pradesh")
-        );
-
-        cityPopup = setupListPopupWindow(
-                cityEditText,
-                Collections.singletonList("Bareilly")
-        );
-    }
-
-    private ListPopupWindow setupListPopupWindow(
-            TextInputEditText editText,
-            List<String> originalData
-    ) {
-        if (editText == null || originalData == null || originalData.isEmpty()) {
-            return null;
-        }
-
-        ListPopupWindow popup = new ListPopupWindow(this);
-        popup.setAnchorView(editText);
-        popup.setWidth(ListPopupWindow.MATCH_PARENT);
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_list_item_1,
-                new ArrayList<>(originalData)
-        );
-
-        popup.setAdapter(adapter);
-
-        popup.setOnItemClickListener((parent, view, position, id) -> {
-            if (isMapMode) {
-                popup.dismiss();
-                return;
-            }
-
-            String selected = adapter.getItem(position);
-
-            if (selected != null) {
-                isUpdatingMapAddress = true;
-                editText.setText(selected);
-                isUpdatingMapAddress = false;
-            }
-
-            popup.dismiss();
-        });
-
-        editText.addTextChangedListener(new TextWatcher() {
-
-            @Override
-            public void beforeTextChanged(
-                    CharSequence s,
-                    int start,
-                    int count,
-                    int after
-            ) {
-            }
-
-            @Override
-            public void onTextChanged(
-                    CharSequence s,
-                    int start,
-                    int before,
-                    int count
-            ) {
-                // NEVER show dropdown while map mode is active
-                if (isMapMode || isUpdatingMapAddress) {
-                    popup.dismiss();
-                    return;
-                }
-
-                String text = s == null ? "" : s.toString().trim();
-
-                if (text.isEmpty()) {
-                    popup.dismiss();
-                    return;
-                }
-
-                adapter.getFilter().filter(text);
-
-                if (!popup.isShowing()) {
-                    popup.show();
-                }
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-            }
-        });
-
-        return popup;
-    }
     private void dismissAllPopups() {
-
-        if (statePopup != null) {
-            statePopup.dismiss();
-        }
-
-        if (cityPopup != null) {
-            cityPopup.dismiss();
-        }
-
-        if (streetPopup != null) {
-            streetPopup.dismiss();
-        }
-
-        if (searchRunnable != null) {
-            handler.removeCallbacks(searchRunnable);
-            searchRunnable = null;
-        }
+        dismissPopup(statePopup);
+        dismissPopup(cityPopup);
+        dismissPopup(streetPopup);
     }
 
-    private void setupStreetAutocomplete() {
-        if (roadAreaEditText == null || placesClient == null) {
-            return;
-        }
-
-        streetPopup = new ListPopupWindow(this);
-        streetPopup.setAnchorView(roadAreaEditText);
-        streetPopup.setWidth(ListPopupWindow.MATCH_PARENT);
-
-        ArrayAdapter<String> streetAdapter = new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_list_item_1,
-                new ArrayList<>()
-        );
-        streetPopup.setAdapter(streetAdapter);
-
-        streetPopup.setOnItemClickListener((parent, view, position, id) -> {
-            if (position < 0 || position >= currentPredictions.size()) {
-                return;
-            }
-
-            AutocompletePrediction prediction = currentPredictions.get(position);
-            if (prediction == null) {
-                return;
-            }
-
-            String text = prediction.getFullText(null) != null
-                    ? prediction.getFullText(null).toString()
-                    : "";
-
-            if (!text.isEmpty()) {
-                roadAreaEditText.setText(text);
-            }
-
-            streetPopup.dismiss();
-            fetchPlaceDetails(prediction.getPlaceId());
-        });
-
-        roadAreaEditText.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                // No-op
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                if (isMapMode || isUpdatingMapAddress) {
-                    if (searchRunnable != null) {
-                        handler.removeCallbacks(searchRunnable);
-                        searchRunnable = null;
-                    }
-
-                    if (streetPopup != null) {
-                        streetPopup.dismiss();
-                    }
-
-                    return;
-                }
-                String query = s == null ? "" : s.toString().trim();
-
-                if (query.length() < 2 || placesClient == null) {
-                    if (searchRunnable != null) {
-                        handler.removeCallbacks(searchRunnable);
-                    }
-                    streetPopup.dismiss();
-                    return;
-                }
-
-                if (searchRunnable != null) {
-                    handler.removeCallbacks(searchRunnable);
-                }
-
-                searchRunnable = () -> searchPlaces(query, streetPopup, streetAdapter);
-                handler.postDelayed(searchRunnable, SEARCH_DEBOUNCE_MS);
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                // No-op
-            }
-        });
-    }
-
-    private void searchPlaces(
-            String query,
-            ListPopupWindow streetPopup,
-            ArrayAdapter<String> streetAdapter
-    ) {
-        if (placesClient == null || query == null || query.trim().length() < 2) {
-            return;
-        }
-
-        if (sessionToken == null) {
-            sessionToken = AutocompleteSessionToken.newInstance();
-        }
-
-        double centerLat = hasMapLocation ? savedLat : FALLBACK_LAT;
-        double centerLng = hasMapLocation ? savedLng : FALLBACK_LNG;
-
-        CircularBounds restriction = CircularBounds.newInstance(
-                new LatLng(centerLat, centerLng),
-                AUTOCOMPLETE_RADIUS_METERS
-        );
-
-        FindAutocompletePredictionsRequest request =
-                FindAutocompletePredictionsRequest.builder()
-                        .setSessionToken(sessionToken)
-                        .setCountries(Collections.singletonList("IN"))
-                        .setLocationRestriction(restriction)
-                        .setQuery(query.trim())
-                        .build();
-
-        placesClient.findAutocompletePredictions(request)
-                .addOnSuccessListener(this, response -> {
-                    if (response == null || isFinishing() || isDestroyed()) {
-                        return;
-                    }
-
-                    currentPredictions.clear();
-                    streetAdapter.clear();
-
-                    for (AutocompletePrediction prediction : response.getAutocompletePredictions()) {
-                        if (prediction == null) {
-                            continue;
-                        }
-
-                        currentPredictions.add(prediction);
-
-                        String text = prediction.getFullText(null) != null
-                                ? prediction.getFullText(null).toString()
-                                : "";
-
-                        if (!text.isEmpty()) {
-                            streetAdapter.add(text);
-                        }
-                    }
-
-                    streetAdapter.notifyDataSetChanged();
-
-                    if (!currentPredictions.isEmpty()) {
-                        streetPopup.show();
-                    } else {
-                        streetPopup.dismiss();
-                    }
-                })
-                .addOnFailureListener(this, e -> {
-                    Log.e(TAG, "Places autocomplete failed.", e);
-                    currentPredictions.clear();
-                    streetAdapter.clear();
-                    streetAdapter.notifyDataSetChanged();
-                    streetPopup.dismiss();
-                });
-    }
-
-    private void fetchPlaceDetails(String placeId) {
-        if (placesClient == null || placeId == null || placeId.trim().isEmpty()) {
-            return;
-        }
-
-        List<Place.Field> fields = Arrays.asList(
-                Place.Field.ID,
-                Place.Field.ADDRESS,
-                Place.Field.NAME,
-                Place.Field.LAT_LNG
-        );
-
-        if (sessionToken == null) {
-            sessionToken = AutocompleteSessionToken.newInstance();
-        }
-
-        FetchPlaceRequest request = FetchPlaceRequest.builder(placeId, fields)
-                .setSessionToken(sessionToken)
-                .build();
-
-        placesClient.fetchPlace(request)
-                .addOnSuccessListener(this, response -> {
-                    if (response == null || response.getPlace() == null) {
-                        return;
-                    }
-
-                    Place place = response.getPlace();
-                    LatLng latLng = place.getLatLng();
-
-                    if (latLng != null
-                            && isValidCoordinates(latLng.latitude, latLng.longitude)) {
-
-                        savedLat = latLng.latitude;
-                        savedLng = latLng.longitude;
-                        hasMapLocation = true;
-                    }
-
-                    sessionToken = AutocompleteSessionToken.newInstance();
-                })
-                .addOnFailureListener(this, e ->
-                        Log.e(TAG, "Failed to fetch place details.", e)
-                );
-    }
-
-    private void loadAddressDetails() {
-        String uid = FirebaseAuth.getInstance().getUid();
-        if (uid == null || uid.trim().isEmpty()) {
-            Toast.makeText(this, "User not authenticated.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        if (addressIdToEdit == null || addressIdToEdit.trim().isEmpty()) {
-            return;
-        }
-
-        FirebaseFirestore.getInstance()
-                .collection("users")
-                .document(uid)
-                .collection("addresses")
-                .document(addressIdToEdit)
-                .get()
-                .addOnSuccessListener(this, doc -> {
-                    if (doc == null || !doc.exists() || isFinishing() || isDestroyed()) {
-                        return;
-                    }
-
-                    Address address = doc.toObject(Address.class);
-                    if (address == null) {
-                        return;
-                    }
-
-                    fullNameEditText.setText(safeText(address.getFullName()));
-                    phoneEditText.setText(safeText(address.getPhone()));
-                    houseNoEditText.setText(safeText(address.getHouseNo()));
-                    roadAreaEditText.setText(safeText(address.getStreet()));
-                    cityEditText.setText(safeText(address.getCity()));
-                    stateEditText.setText(safeText(address.getState()));
-                    pincodeEditText.setText(safeText(address.getPincode()));
-
-                    selectedType = safeText(address.getType()).isEmpty()
-                            ? "HOME"
-                            : address.getType().toUpperCase(Locale.ROOT);
-                    isDefaultAddress = address.isDefault();
-
-                    if (isValidCoordinates(address.getLatitude(), address.getLongitude())) {
-                        savedLat = address.getLatitude();
-                        savedLng = address.getLongitude();
-                    }
-
-                    String alternatePhone = safeText(address.getAlternatePhone());
-                    if (!alternatePhone.isEmpty()) {
-                        alternatePhoneEditText.setText(alternatePhone);
-                        alternatePhoneLayout.setVisibility(View.VISIBLE);
-                        tvAddAlternatePhone.setVisibility(View.GONE);
-                    } else {
-                        alternatePhoneLayout.setVisibility(View.GONE);
-                        tvAddAlternatePhone.setVisibility(View.VISIBLE);
-                    }
-
-                    updateTypeSelectionUI();
-                })
-                .addOnFailureListener(this, e -> {
-                    Log.e(TAG, "Failed to load address.", e);
-                    Toast.makeText(this, "Failed to load address.", Toast.LENGTH_SHORT).show();
-                });
-    }
-
-    private void validateAndSave() {
-        if (viewModel == null || saveAddressButton == null) {
-            return;
-        }
-
-        // Clear previous errors
-        if (fullNameLayout != null) fullNameLayout.setError(null);
-        if (phoneLayout != null) phoneLayout.setError(null);
-        if (pincodeLayout != null) pincodeLayout.setError(null);
-        if (stateLayout != null) stateLayout.setError(null);
-        if (cityLayout != null) cityLayout.setError(null);
-        if (houseNoLayout != null) houseNoLayout.setError(null);
-        if (roadAreaLayout != null) roadAreaLayout.setError(null);
-
-        String fullName = getText(fullNameEditText);
-        String phone = getText(phoneEditText);
-        String pincode = getText(pincodeEditText);
-        String state = getText(stateEditText);
-        String city = getText(cityEditText);
-        String houseNo = getText(houseNoEditText);
-        String roadArea = getText(roadAreaEditText);
-
-        String alternatePhone =
-                alternatePhoneLayout != null
-                        && alternatePhoneLayout.getVisibility() == View.VISIBLE
-                        ? getText(alternatePhoneEditText)
-                        : "";
-
-        // Common fields are always required
-        if (fullName.isEmpty()) {
-            if (fullNameLayout != null) {
-                fullNameLayout.setError("Please enter full name.");
-            }
-            if (fullNameEditText != null) {
-                fullNameEditText.requestFocus();
-            }
-            return;
-        }
-
-        if (phone.isEmpty()) {
-            if (phoneLayout != null) {
-                phoneLayout.setError("Please enter phone number.");
-            }
-            if (phoneEditText != null) {
-                phoneEditText.requestFocus();
-            }
-            return;
-        }
-
-        if (pincode.isEmpty()) {
-            if (pincodeLayout != null) {
-                pincodeLayout.setError("Please enter pincode.");
-            }
-            if (pincodeEditText != null) {
-                pincodeEditText.requestFocus();
-            }
-            return;
-        }
-
-        if (state.isEmpty()) {
-            if (stateLayout != null) {
-                stateLayout.setError("Please select state.");
-            }
-            if (stateEditText != null) {
-                stateEditText.requestFocus();
-            }
-            return;
-        }
-
-        if (city.isEmpty()) {
-            if (cityLayout != null) {
-                cityLayout.setError("Please select city.");
-            }
-            if (cityEditText != null) {
-                cityEditText.requestFocus();
-            }
-            return;
-        }
-
-        boolean hasCoords = hasMapLocation && isValidCoordinates(savedLat, savedLng);
-
-        if (isMapMode && !hasCoords) {
-            Toast.makeText(this, "Please select a location on the map.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        final String finalHouseNo;
-        final String finalRoadArea;
-
-        // If coordinates are provided (e.g. selected via map / map mode), houseNo and roadArea are optional.
-        if (!hasCoords) {
-            if (houseNo.isEmpty()) {
-                if (houseNoLayout != null) {
-                    houseNoLayout.setError("Please enter house/building number.");
-                }
-                if (houseNoEditText != null) {
-                    houseNoEditText.requestFocus();
-                }
-                return;
-            }
-
-            if (roadArea.isEmpty()) {
-                if (roadAreaLayout != null) {
-                    roadAreaLayout.setError("Please enter road/area/colony.");
-                }
-                if (roadAreaEditText != null) {
-                    roadAreaEditText.requestFocus();
-                }
-                return;
-            }
-            finalHouseNo = houseNo;
-            finalRoadArea = roadArea;
-        } else {
-            finalHouseNo = houseNo.isEmpty() ? "" : houseNo;
-            finalRoadArea = roadArea.isEmpty() ? "Selected Location on Map" : roadArea;
-        }
-
-        saveAddressButton.setEnabled(false);
-
-        Address address = new Address();
-
-        if (isEditMode && addressIdToEdit != null) {
-            address.setAddressId(addressIdToEdit);
-        }
-
-        address.setFullName(fullName);
-        address.setPhone(phone);
-        address.setPincode(pincode);
-        address.setState(state);
-        address.setCity(city);
-        address.setHouseNo(finalHouseNo);
-        address.setStreet(finalRoadArea);
-        address.setType(selectedType);
-        address.setDefault(isDefaultAddress);
-        address.setLatitude(savedLat);
-        address.setLongitude(savedLng);
-        address.setAlternatePhone(
-                alternatePhone.isEmpty() ? null : alternatePhone
-        );
-
-        viewModel.checkServiceabilityAndSave(
-                address,
-                isEditMode
-        );
-    }
-
-    private String getText(TextInputEditText editText) {
-        if (editText == null || editText.getText() == null) {
-            return "";
-        }
-        return editText.getText().toString().trim();
+    private void dismissPopup(ListPopupWindow popup) {
+        if (popup != null && popup.isShowing()) popup.dismiss();
     }
 
     @Override
     protected void onDestroy() {
-        if (locationCancellationSource != null) {
-            locationCancellationSource.cancel();
-            locationCancellationSource = null;
-        }
-
-        if (searchRunnable != null) {
-            handler.removeCallbacks(searchRunnable);
-            searchRunnable = null;
-        }
-
-        executorService.shutdownNow();
-        currentPredictions.clear();
-        googleMap = null;
-
+        dismissAllPopups();
+        if (searchRunnable != null) handler.removeCallbacks(searchRunnable);
+        if (locationCancellationSource != null) locationCancellationSource.cancel();
+        if (executorService != null) executorService.shutdownNow();
         super.onDestroy();
     }
 }

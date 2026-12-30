@@ -18,7 +18,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
         android:gravity="center"
-        android:text="Deletion request received"
+        android:text="Account Deletion Pending"
         android:textColor="@color/black"
         android:textSize="24sp"
         android:textStyle="bold" />
@@ -28,7 +28,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
         android:gravity="center"
-        android:text="You have been signed out. Your account will be deleted after 7 days without activity. We will notify you using your verified email or phone number when notification delivery is available."
+        android:text="Your account is scheduled for permanent deletion after 7 days. All your profile data and order history will be removed once the grace period ends."
         android:textColor="@color/text_gray"
         android:textSize="16sp" />
 
@@ -37,14 +37,22 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:gravity="center"
-        android:text="Changed your mind? Sign in again before the deadline to cancel the request."
+        android:text="Changed your mind? You can cancel this request now to restore full access to your Gravo account."
         android:textColor="@color/black"
         android:textSize="14sp" />
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/deletionContinueButton"
+        android:id="@+id/cancelDeletionButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="28dp"
-        android:text="Continue to sign in" />
+        android:text="Cancel Deletion Request" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/signOutButton"
+        style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Sign Out" />
 </LinearLayout>

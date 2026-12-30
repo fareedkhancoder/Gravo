@@ -257,7 +257,15 @@ public class OrderTrackViewModel extends AndroidViewModel {
         String subtitle;
         if (isTerminal) {
             subtitle = "This order is " + humanizeStatus(currentStatus).toLowerCase(Locale.ROOT) + ".";
-        } else if (stage >= 3) {
+        } else if (stage == 6) {
+            if ("REJECTED".equals(currentStatus)) {
+                subtitle = "This order was rejected.";
+            } else if ("FAILED".equals(currentStatus)) {
+                subtitle = "Delivery failed for this order.";
+            } else {
+                subtitle = "Your order has been successfully delivered.";
+            }
+        } else if (stage >= 4) {
             subtitle = "Your order is moving towards your delivery address.";
         } else {
             subtitle = "We'll keep you informed as your order moves.";
@@ -269,12 +277,16 @@ public class OrderTrackViewModel extends AndroidViewModel {
                 "confirmedAt", "orderConfirmedAt", "acceptedAt");
         String packedTime = formatMilestone(data, null,
                 "packedAt", "readyAt", "processingAt");
+        String assignedTime = formatMilestone(data, null,
+                "assignedAt", "deliveryAssignedAt");
+        String pickedUpTime = formatMilestone(data, null,
+                "pickedUpAt", "pickupAt");
         String outForDeliveryTime = formatMilestone(data, null,
                 "outForDeliveryAt", "shippedAt", "dispatchedAt");
         String deliveredTime = formatMilestone(data, null,
-                "deliveredAt", "completedAt");
+                "deliveredAt", "completedAt", "rejectedAt", "failedAt");
 
-        return new TimelineState(stage, visible, subtitle, placedTime, confirmedTime, packedTime, outForDeliveryTime, deliveredTime);
+        return new TimelineState(stage, visible, subtitle, placedTime, confirmedTime, packedTime, assignedTime, pickedUpTime, outForDeliveryTime, deliveredTime);
     }
 
     private void updateProducts(Map<String, Object> data, PaymentSummaryInfo initialPaymentInfo, OrderDetails currentDetails) {
@@ -332,8 +344,8 @@ public class OrderTrackViewModel extends AndroidViewModel {
                 Product product = productsById.get(payloadItem.productId);
                 String name = product == null || TextUtils.isEmpty(product.getName())
                         ? "Product unavailable" : product.getName();
-                String imageUrl = product == null || product.getImageUrls() == null
-                        || product.getImageUrls().isEmpty() ? "" : product.getImageUrls().get(0);
+                String imageUrl = product == null ? "" : product.getThumbnailUrl();
+                if (imageUrl == null) imageUrl = "";
                 double lineTotal = payloadItem.unitCost * payloadItem.quantity;
 
                 products.add(new OrderProduct(
@@ -403,7 +415,7 @@ public class OrderTrackViewModel extends AndroidViewModel {
     }
 
     private String getStatusColorHex(String status) {
-        if (isTerminalStatus(status)) {
+        if (isTerminalStatus(status) || "REJECTED".equals(status) || "FAILED".equals(status)) {
             return "#B42318";
         } else if ("DELIVERED".equals(status) || "COMPLETED".equals(status)) {
             return "#167647";
@@ -415,17 +427,22 @@ public class OrderTrackViewModel extends AndroidViewModel {
     private String getDeliveryHeadline(String status) {
         if (status.contains("CANCEL")) return "Your order was cancelled";
         if (status.contains("REFUND")) return "Refund is being processed";
-        if (status.contains("FAIL") || status.contains("REJECT")) return "We couldn't complete this order";
+        if ("REJECTED".equals(status)) return "Your order was rejected";
+        if ("FAILED".equals(status)) return "Delivery failed";
         if ("DELIVERED".equals(status) || "COMPLETED".equals(status)) return "Your order has been delivered";
         if ("OUT_FOR_DELIVERY".equals(status)) return "Your order is out for delivery";
+        if ("PICKED_UP".equals(status)) return "Your order has been picked up";
+        if ("ASSIGNED".equals(status)) return "Delivery partner assigned";
         if ("PACKED".equals(status) || "READY_TO_SHIP".equals(status)) return "Your order is packed";
         if ("CONFIRMED".equals(status) || "ACCEPTED".equals(status)) return "Your order is confirmed";
         return "We're preparing your order";
     }
 
     private int getProgressStage(String status) {
-        if ("DELIVERED".equals(status) || "COMPLETED".equals(status)) return 4;
-        if ("OUT_FOR_DELIVERY".equals(status) || "DISPATCHED".equals(status) || "SHIPPED".equals(status)) return 3;
+        if ("DELIVERED".equals(status) || "COMPLETED".equals(status) || "REJECTED".equals(status) || "FAILED".equals(status)) return 6;
+        if ("OUT_FOR_DELIVERY".equals(status) || "DISPATCHED".equals(status) || "SHIPPED".equals(status)) return 5;
+        if ("PICKED_UP".equals(status)) return 4;
+        if ("ASSIGNED".equals(status)) return 3;
         if ("PACKED".equals(status) || "READY_TO_SHIP".equals(status) || "PROCESSING".equals(status) || "PREPARING".equals(status)) return 2;
         if ("CONFIRMED".equals(status) || "ACCEPTED".equals(status) || "APPROVED".equals(status)) return 1;
         return 0;
@@ -433,18 +450,24 @@ public class OrderTrackViewModel extends AndroidViewModel {
 
     private boolean isTerminalStatus(String status) {
         return status.contains("CANCEL")
-                || status.contains("FAIL")
-                || status.contains("REJECT")
                 || status.contains("REFUND");
     }
 
     private boolean canCancelOrder(String status) {
-        return "PENDING".equals(status)
-                || "PLACED".equals(status)
-                || "ORDER_PLACED".equals(status)
-                || "CONFIRMED".equals(status)
-                || "ACCEPTED".equals(status)
-                || "CREATED".equals(status);
+        if (TextUtils.isEmpty(status)) return false;
+        String s = status.trim().toUpperCase(Locale.ROOT);
+        return "PENDING".equals(s)
+                || "PENDING_CHECKOUT".equals(s)
+                || "AWAITING_PAYMENT".equals(s)
+                || "PLACED".equals(s)
+                || "ORDER_PLACED".equals(s)
+                || "CONFIRMED".equals(s)
+                || "ACCEPTED".equals(s)
+                || "CREATED".equals(s)
+                || "PROCESSING".equals(s)
+                || "PREPARING".equals(s)
+                || "PACKED".equals(s)
+                || "ASSIGNED".equals(s);
     }
 
     private String extractOrderStatus(Map<String, Object> data) {

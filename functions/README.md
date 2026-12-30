@@ -19,16 +19,17 @@ The Admin app remains the only writer of
 
 ## Callable flow
 
-1. Call `prepareCheckout` with `addressId`, `deliveryType`,
-   `paymentMethod`, `clientRequestId`, and `items`.
-2. For COD, call `confirmCodOrder` with the returned `orderId`.
-3. For Razorpay, call `createRazorpayOrder`, complete the gateway checkout,
+1. Call `createOrder` with `addressId`, `deliveryType`,
+   `paymentMethod`, `clientRequestId`, and `items` (or fallback to cart).
+   - For COD: `createOrder` creates the order as `CONFIRMED` and immediately deducts stock.
+   - For Razorpay: `createOrder` creates the order as `AWAITING_PAYMENT` with a 10-minute stock reservation.
+2. For Razorpay, call `createRazorpayOrder`, complete the gateway checkout,
    then call `verifyRazorpayPayment`.
-4. Use `cancelPendingCheckout` only for an unconfirmed reservation.
+3. Use `cancelPendingCheckout` only for unconfirmed online reservations.
 
 ## Order IDs
 
-`createOrder` and `prepareCheckout` create order IDs in their Firestore
+`createOrder` creates order IDs in its Firestore
 transactions. IDs use an IST date/type prefix and an unpadded Crockford
 Base-32 sequence. The counter is stored as a decimal string in
 `counters/orderIds_<prefix>`, so sequence growth is not limited by JavaScript
@@ -46,7 +47,7 @@ The server returns amounts in integer paise. Android must not provide or
 override totals, delivery charges, inventory state, payment state, or
 eligibility.
 
-`releaseExpiredReservations` runs every five minutes and requires the
+`releaseExpiredReservationsBatch` runs lazily on demand during checkout (`confirmOrderDetails`), debounced every 10 minutes, and requires the
 `orders(stockStatus, reservationExpiresAt)` composite index in
 `firestore.indexes.json`.
 

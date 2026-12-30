@@ -55,8 +55,9 @@ public class SearchActivity extends AppCompatActivity implements SearchProductLi
     private EditText searchEditText;
     private ImageView btnClearSearch;
     private ImageView btnMic;
-    private FrameLayout btnCartContainer;
-    private TextView tvCartBadge;
+    private View btnCartContainer;
+    private TextView tvCartBadge, tvCartValue;
+    private final LocalCartManager.CartChangeListener cartChangeListener = this::updateCartBadgeCount;
 
     private TextView tvSearchSummaryTitle;
     private TextView tvSearchSummaryCount;
@@ -141,6 +142,8 @@ public class SearchActivity extends AppCompatActivity implements SearchProductLi
         btnMic = findViewById(R.id.btnMic);
         btnCartContainer = findViewById(R.id.btnCartContainer);
         tvCartBadge = findViewById(R.id.tvCartBadge);
+        tvCartValue = findViewById(R.id.tvCartValue);
+        LocalCartManager.addCartChangeListener(cartChangeListener);
 
         tvSearchSummaryTitle = findViewById(R.id.tvSearchSummaryTitle);
         tvSearchSummaryCount = findViewById(R.id.tvSearchSummaryCount);
@@ -263,13 +266,13 @@ public class SearchActivity extends AppCompatActivity implements SearchProductLi
     }
 
     private void updateCartBadgeCount() {
-        int totalCartCount = LocalCartManager.getTotalCount(this);
-        if (totalCartCount > 0) {
-            tvCartBadge.setVisibility(View.VISIBLE);
-            tvCartBadge.setText(String.valueOf(totalCartCount));
-        } else {
-            tvCartBadge.setVisibility(View.GONE);
-        }
+        LocalCartManager.updateCartButton(this, btnCartContainer, tvCartBadge, tvCartValue);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        LocalCartManager.removeCartChangeListener(cartChangeListener);
     }
 
     private void startVoiceSearch() {

@@ -248,10 +248,7 @@ public class AccountRepository {
                                         item.productBrand = prodSnap.getString("brand");
                                         if (item.productBrand == null) item.productBrand = prodSnap.getString("categoryName");
 
-                                        List<String> urls = (List<String>) prodSnap.get("imageUrls");
-                                        if (urls != null && !urls.isEmpty()) {
-                                            item.productImageUrl = urls.get(0);
-                                        }
+                                        item.productImageUrl = getProductImageUrl(prodSnap);
 
                                         Object priceObj = prodSnap.get("price");
                                         if (priceObj instanceof Number) {
@@ -540,6 +537,9 @@ public class AccountRepository {
     }
 
     private String getProductImageUrl(DocumentSnapshot snapshot) {
+        String tUrl = getValidString(snapshot.getString("tUrl"));
+        if (tUrl != null) return tUrl;
+
         Object urls = snapshot.get("imageUrls");
         if (urls instanceof List && !((List<?>) urls).isEmpty()) {
             Object first = ((List<?>) urls).get(0);
@@ -547,6 +547,9 @@ public class AccountRepository {
                 return String.valueOf(first).trim();
             }
         }
+        String sUrl = getValidString(snapshot.getString("sUrl"));
+        if (sUrl != null) return sUrl;
+
         return getValidString(snapshot.getString("imageUrl"));
     }
 

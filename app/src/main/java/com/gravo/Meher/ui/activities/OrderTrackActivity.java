@@ -6,6 +6,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
+import android.animation.ValueAnimator;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -14,6 +15,8 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -62,6 +65,8 @@ public class OrderTrackActivity extends AppCompatActivity {
     private TextView tvPlacedTime;
     private TextView tvConfirmedTime;
     private TextView tvPackedTime;
+    private TextView tvAssignedTime;
+    private TextView tvPickedUpTime;
     private TextView tvOutForDeliveryTime;
     private TextView tvDeliveredTime;
     private TextView tvItemCount;
@@ -80,11 +85,15 @@ public class OrderTrackActivity extends AppCompatActivity {
     private View dotPlaced;
     private View dotConfirmed;
     private View dotPacked;
+    private View dotAssigned;
+    private View dotPickedUp;
     private View dotOutForDelivery;
     private View dotDelivered;
     private View linePlaced;
     private View lineConfirmed;
     private View linePacked;
+    private View lineAssigned;
+    private View linePickedUp;
     private View lineOutForDelivery;
 
     private RecyclerView rvOrderItems;
@@ -95,6 +104,8 @@ public class OrderTrackActivity extends AppCompatActivity {
     private TimelineState currentTimelineState;
 
     private AnimatorSet currentTimelineAnimatorSet;
+    private Animator currentPulseAnimator;
+    private final Handler pulseHandler = new Handler(Looper.getMainLooper());
     private boolean isActivityStarted = false;
     private boolean hasAnimatedForCurrentStart = false;
     private int lastAnimatedStage = -1;
@@ -136,6 +147,8 @@ public class OrderTrackActivity extends AppCompatActivity {
         tvPlacedTime = findViewById(R.id.tvPlacedTime);
         tvConfirmedTime = findViewById(R.id.tvConfirmedTime);
         tvPackedTime = findViewById(R.id.tvPackedTime);
+        tvAssignedTime = findViewById(R.id.tvAssignedTime);
+        tvPickedUpTime = findViewById(R.id.tvPickedUpTime);
         tvOutForDeliveryTime = findViewById(R.id.tvOutForDeliveryTime);
         tvDeliveredTime = findViewById(R.id.tvDeliveredTime);
 
@@ -157,12 +170,16 @@ public class OrderTrackActivity extends AppCompatActivity {
         dotPlaced = findViewById(R.id.dotPlaced);
         dotConfirmed = findViewById(R.id.dotConfirmed);
         dotPacked = findViewById(R.id.dotPacked);
+        dotAssigned = findViewById(R.id.dotAssigned);
+        dotPickedUp = findViewById(R.id.dotPickedUp);
         dotOutForDelivery = findViewById(R.id.dotOutForDelivery);
         dotDelivered = findViewById(R.id.dotDelivered);
 
         linePlaced = findViewById(R.id.linePlaced);
         lineConfirmed = findViewById(R.id.lineConfirmed);
         linePacked = findViewById(R.id.linePacked);
+        lineAssigned = findViewById(R.id.lineAssigned);
+        linePickedUp = findViewById(R.id.linePickedUp);
         lineOutForDelivery = findViewById(R.id.lineOutForDelivery);
 
         rvOrderItems = findViewById(R.id.rvOrderItems);
@@ -306,11 +323,52 @@ public class OrderTrackActivity extends AppCompatActivity {
         cardOrderTimeline.setVisibility(View.VISIBLE);
         tvTimelineSubtitle.setText(state.getTimelineSubtitle());
 
+        int stage = state.getStage();
+
+        tvPlacedTime.setVisibility(View.VISIBLE);
         tvPlacedTime.setText(state.getPlacedTime());
-        tvConfirmedTime.setText(state.getConfirmedTime());
-        tvPackedTime.setText(state.getPackedTime());
-        tvOutForDeliveryTime.setText(state.getOutForDeliveryTime());
-        tvDeliveredTime.setText(state.getDeliveredTime());
+
+        if (stage >= 1) {
+            tvConfirmedTime.setVisibility(View.VISIBLE);
+            tvConfirmedTime.setText("Confirmation received");
+        } else {
+            tvConfirmedTime.setVisibility(View.GONE);
+        }
+
+        if (stage >= 2) {
+            tvPackedTime.setVisibility(View.VISIBLE);
+            tvPackedTime.setText("Your items are being prepared");
+        } else {
+            tvPackedTime.setVisibility(View.GONE);
+        }
+
+        if (stage >= 3) {
+            tvAssignedTime.setVisibility(View.VISIBLE);
+            tvAssignedTime.setText("Delivery partner assigned");
+        } else {
+            tvAssignedTime.setVisibility(View.GONE);
+        }
+
+        if (stage >= 4) {
+            tvPickedUpTime.setVisibility(View.VISIBLE);
+            tvPickedUpTime.setText("Order picked up");
+        } else {
+            tvPickedUpTime.setVisibility(View.GONE);
+        }
+
+        if (stage >= 5) {
+            tvOutForDeliveryTime.setVisibility(View.VISIBLE);
+            tvOutForDeliveryTime.setText("Your order is on its way");
+        } else {
+            tvOutForDeliveryTime.setVisibility(View.GONE);
+        }
+
+        if (stage >= 6) {
+            tvDeliveredTime.setVisibility(View.VISIBLE);
+            tvDeliveredTime.setText("We'll notify you when it arrives");
+        } else {
+            tvDeliveredTime.setVisibility(View.GONE);
+        }
 
         if (isActivityStarted) {
             if (!hasAnimatedForCurrentStart || state.getStage() != lastAnimatedStage) {
@@ -323,11 +381,42 @@ public class OrderTrackActivity extends AppCompatActivity {
         }
     }
 
+    private void startPulseAnimation(View activeDot) {
+        stopPulseAnimation();
+        if (activeDot == null) return;
+
+        Runnable pulseRunnable = () -> {
+            if (!isActivityStarted || activeDot.getParent() == null) return;
+
+            PropertyValuesHolder pvhScaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.35f, 1.0f);
+            PropertyValuesHolder pvhScaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.35f, 1.0f);
+            PropertyValuesHolder pvhAlpha = PropertyValuesHolder.ofFloat(View.ALPHA, 1.0f, 0.4f, 1.0f);
+
+            ObjectAnimator animator = ObjectAnimator.ofPropertyValuesHolder(activeDot, pvhScaleX, pvhScaleY, pvhAlpha);
+            animator.setDuration(1200);
+            animator.setRepeatCount(ValueAnimator.INFINITE);
+            animator.setRepeatMode(ValueAnimator.RESTART);
+            animator.start();
+            currentPulseAnimator = animator;
+        };
+
+        pulseHandler.postDelayed(pulseRunnable, 1000);
+    }
+
+    private void stopPulseAnimation() {
+        pulseHandler.removeCallbacksAndMessages(null);
+        if (currentPulseAnimator != null) {
+            currentPulseAnimator.removeAllListeners();
+            currentPulseAnimator.cancel();
+            currentPulseAnimator = null;
+        }
+    }
+
     private void applyStaticTimelineState(int stage) {
         cancelTimelineAnimation();
 
-        View[] dots = {dotPlaced, dotConfirmed, dotPacked, dotOutForDelivery, dotDelivered};
-        View[] lines = {linePlaced, lineConfirmed, linePacked, lineOutForDelivery};
+        View[] dots = {dotPlaced, dotConfirmed, dotPacked, dotAssigned, dotPickedUp, dotOutForDelivery, dotDelivered};
+        View[] lines = {linePlaced, lineConfirmed, linePacked, lineAssigned, linePickedUp, lineOutForDelivery};
 
         int doneColor = Color.parseColor("#22A06B");
         int pendingColor = Color.parseColor("#E4E7EC");
@@ -344,6 +433,10 @@ public class OrderTrackActivity extends AppCompatActivity {
             lines[i].setBackgroundTintList(ColorStateList.valueOf(i < stage ? doneColor : pendingColor));
             lines[i].setAlpha(1.0f);
         }
+
+        if (stage >= 1 && stage <= 5 && dots.length > stage) {
+            startPulseAnimation(dots[stage]);
+        }
     }
 
     private void animateTimelineIfReady(TimelineState state) {
@@ -355,8 +448,8 @@ public class OrderTrackActivity extends AppCompatActivity {
         hasAnimatedForCurrentStart = true;
         lastAnimatedStage = stage;
 
-        View[] dots = {dotPlaced, dotConfirmed, dotPacked, dotOutForDelivery, dotDelivered};
-        View[] lines = {linePlaced, lineConfirmed, linePacked, lineOutForDelivery};
+        View[] dots = {dotPlaced, dotConfirmed, dotPacked, dotAssigned, dotPickedUp, dotOutForDelivery, dotDelivered};
+        View[] lines = {linePlaced, lineConfirmed, linePacked, lineAssigned, linePickedUp, lineOutForDelivery};
 
         int doneColor = Color.parseColor("#22A06B");
         int pendingColor = Color.parseColor("#E4E7EC");
@@ -409,6 +502,9 @@ public class OrderTrackActivity extends AppCompatActivity {
             public void onAnimationEnd(Animator animation) {
                 if (currentTimelineAnimatorSet == animation) {
                     currentTimelineAnimatorSet = null;
+                    if (stage >= 1 && stage <= 5 && dots.length > stage) {
+                        startPulseAnimation(dots[stage]);
+                    }
                 }
             }
         });
@@ -416,6 +512,7 @@ public class OrderTrackActivity extends AppCompatActivity {
     }
 
     private void cancelTimelineAnimation() {
+        stopPulseAnimation();
         if (currentTimelineAnimatorSet != null) {
             currentTimelineAnimatorSet.removeAllListeners();
             currentTimelineAnimatorSet.cancel();

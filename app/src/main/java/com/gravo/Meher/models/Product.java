@@ -22,6 +22,10 @@ public class Product implements Serializable {
     private int stockQuantity;
     private int maxBuyingLimit;
     private List<String> imageUrls;
+    @PropertyName("tUrl")
+    private String tUrl;
+    @PropertyName("sUrl")
+    private String sUrl;
     private String categoryId;
     private String availabilityStatus; // e.g. "IN_STOCK", "OUT_OF_STOCK", "LOW_STOCK", or numeric "1", "3", "5", "6"
 
@@ -31,8 +35,6 @@ public class Product implements Serializable {
     private Double averageRating;
     private Integer ratingCount;
     private Integer reviewCount;
-    private Map<String, String> reviewMap;
-    private Map<String, Double> ratingMap;
     private String variantTitle;
     private Map<String, Object> variantMap;
     private double costPrice;
@@ -82,6 +84,82 @@ public class Product implements Serializable {
     public List<String> getImageUrls() { return imageUrls; }
     public void setImageUrls(List<String> imageUrls) { this.imageUrls = imageUrls; }
 
+    @PropertyName("tUrl")
+    public String getTUrl() { return tUrl; }
+    @PropertyName("tUrl")
+    public void setTUrl(String tUrl) { this.tUrl = tUrl; }
+
+    @PropertyName("sUrl")
+    public String getSUrl() { return sUrl; }
+    @PropertyName("sUrl")
+    public void setSUrl(String sUrl) { this.sUrl = sUrl; }
+
+    /**
+     * Thumbnail image URL for Home Screen and small grids.
+     * Primary: tUrl -> Fallback: imageUrls[0] -> Fallback: sUrl.
+     */
+    public String getThumbnailUrl() {
+        if (tUrl != null && !tUrl.trim().isEmpty()) {
+            return tUrl.trim();
+        }
+        if (imageUrls != null && !imageUrls.isEmpty()) {
+            for (String url : imageUrls) {
+                if (url != null && !url.trim().isEmpty()) {
+                    return url.trim();
+                }
+            }
+        }
+        if (sUrl != null && !sUrl.trim().isEmpty()) {
+            return sUrl.trim();
+        }
+        return null;
+    }
+
+    /**
+     * Search image URL for search results and search-related listings.
+     * Primary: sUrl -> Fallback: imageUrls[0] -> Fallback: tUrl.
+     */
+    public String getSearchUrl() {
+        if (sUrl != null && !sUrl.trim().isEmpty()) {
+            return sUrl.trim();
+        }
+        if (imageUrls != null && !imageUrls.isEmpty()) {
+            for (String url : imageUrls) {
+                if (url != null && !url.trim().isEmpty()) {
+                    return url.trim();
+                }
+            }
+        }
+        if (tUrl != null && !tUrl.trim().isEmpty()) {
+            return tUrl.trim();
+        }
+        return null;
+    }
+
+    /**
+     * Effective list of image URLs for Product Detail screen.
+     * Primary: imageUrls -> Fallback: tUrl, sUrl.
+     */
+    public List<String> getEffectiveImageUrls() {
+        java.util.List<String> validUrls = new java.util.ArrayList<>();
+        if (imageUrls != null) {
+            for (String url : imageUrls) {
+                if (url != null && !url.trim().isEmpty()) {
+                    validUrls.add(url.trim());
+                }
+            }
+        }
+        if (validUrls.isEmpty()) {
+            if (tUrl != null && !tUrl.trim().isEmpty()) {
+                validUrls.add(tUrl.trim());
+            }
+            if (sUrl != null && !sUrl.trim().isEmpty() && !validUrls.contains(sUrl.trim())) {
+                validUrls.add(sUrl.trim());
+            }
+        }
+        return validUrls;
+    }
+
     public String getCategoryId() { return categoryId; }
     public void setCategoryId(String categoryId) { this.categoryId = categoryId; }
 
@@ -104,12 +182,6 @@ public class Product implements Serializable {
 
     public Integer getReviewCount() { return reviewCount; }
     public void setReviewCount(Integer reviewCount) { this.reviewCount = reviewCount; }
-
-    public Map<String, String> getReviewMap() { return reviewMap; }
-    public void setReviewMap(Map<String, String> reviewMap) { this.reviewMap = reviewMap; }
-
-    public Map<String, Double> getRatingMap() { return ratingMap; }
-    public void setRatingMap(Map<String, Double> ratingMap) { this.ratingMap = ratingMap; }
 
     public String getVariantTitle() { return variantTitle; }
     public void setVariantTitle(String variantTitle) { this.variantTitle = variantTitle; }

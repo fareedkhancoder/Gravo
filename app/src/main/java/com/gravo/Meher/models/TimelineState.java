@@ -10,6 +10,8 @@ public class TimelineState {
         this.placedTime = null;
         this.confirmedTime = null;
         this.packedTime = null;
+        this.assignedTime = null;
+        this.pickedUpTime = null;
         this.outForDeliveryTime = null;
         this.deliveredTime = null;
     }
@@ -20,11 +22,14 @@ public class TimelineState {
     private final String placedTime;
     private final String confirmedTime;
     private final String packedTime;
+    private final String assignedTime;
+    private final String pickedUpTime;
     private final String outForDeliveryTime;
     private final String deliveredTime;
 
     public TimelineState(int stage, boolean visible, String timelineSubtitle,
                          String placedTime, String confirmedTime, String packedTime,
+                         String assignedTime, String pickedUpTime,
                          String outForDeliveryTime, String deliveredTime) {
         this.stage = stage;
         this.visible = visible;
@@ -32,6 +37,8 @@ public class TimelineState {
         this.placedTime = placedTime;
         this.confirmedTime = confirmedTime;
         this.packedTime = packedTime;
+        this.assignedTime = assignedTime;
+        this.pickedUpTime = pickedUpTime;
         this.outForDeliveryTime = outForDeliveryTime;
         this.deliveredTime = deliveredTime;
     }
@@ -42,6 +49,8 @@ public class TimelineState {
     public String getPlacedTime() { return placedTime; }
     public String getConfirmedTime() { return confirmedTime; }
     public String getPackedTime() { return packedTime; }
+    public String getAssignedTime() { return assignedTime; }
+    public String getPickedUpTime() { return pickedUpTime; }
     public String getOutForDeliveryTime() { return outForDeliveryTime; }
     public String getDeliveredTime() { return deliveredTime; }
 }

@@ -12,7 +12,9 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import android.graphics.drawable.Drawable;
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.RequestBuilder;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.RequestOptions;
 import com.google.android.material.button.MaterialButton;
@@ -155,8 +157,7 @@ public class SearchProductListAdapter extends RecyclerView.Adapter<SearchProduct
             holder.ratingContainer.setVisibility(View.VISIBLE);
             holder.productRating.setText(String.format(Locale.US, "%.1f", avgRating));
 
-            int count = product.getRatingCount() != null ? product.getRatingCount() :
-                    (product.getRatingMap() != null ? product.getRatingMap().size() : 0);
+            int count = product.getRatingCount() != null ? product.getRatingCount() : 0;
             if (count > 0) {
                 holder.productRatingCount.setVisibility(View.VISIBLE);
                 holder.productRatingCount.setText(String.format(Locale.US, "(%,d)", count));
@@ -168,11 +169,32 @@ public class SearchProductListAdapter extends RecyclerView.Adapter<SearchProduct
         }
 
         // Image
-        String imageUrl = (product.getImageUrls() != null && !product.getImageUrls().isEmpty())
-                ? product.getImageUrls().get(0) : null;
         Glide.with(holder.productImageView).clear(holder.productImageView);
-        if (imageUrl != null && !imageUrl.trim().isEmpty()) {
-            Glide.with(holder.productImageView).load(imageUrl).apply(imageOptions).into(holder.productImageView);
+        String primaryUrl = product.getSUrl();
+        List<String> imageUrls = product.getImageUrls();
+        String fallbackUrl = (imageUrls != null && !imageUrls.isEmpty()) ? imageUrls.get(0) : product.getTUrl();
+
+        if (primaryUrl != null && !primaryUrl.trim().isEmpty()) {
+            primaryUrl = primaryUrl.trim();
+            RequestBuilder<Drawable> mainRequest = Glide.with(holder.productImageView)
+                    .asDrawable()
+                    .load(primaryUrl)
+                    .apply(imageOptions);
+
+            if (fallbackUrl != null && !fallbackUrl.trim().isEmpty() && !fallbackUrl.trim().equals(primaryUrl)) {
+                RequestBuilder<Drawable> fallbackRequest = Glide.with(holder.productImageView)
+                        .asDrawable()
+                        .load(fallbackUrl.trim())
+                        .apply(imageOptions);
+                mainRequest = mainRequest.error(fallbackRequest);
+            }
+
+            mainRequest.into(holder.productImageView);
+        } else if (fallbackUrl != null && !fallbackUrl.trim().isEmpty()) {
+            Glide.with(holder.productImageView)
+                    .load(fallbackUrl.trim())
+                    .apply(imageOptions)
+                    .into(holder.productImageView);
         } else {
             holder.productImageView.setImageResource(R.drawable.ic_placeholder);
         }
@@ -260,22 +282,7 @@ public class SearchProductListAdapter extends RecyclerView.Adapter<SearchProduct
     }
 
     private Double getAverageRating(Product product) {
-        if (product.getAverageRating() != null && product.getAverageRating() > 0) {
-            return product.getAverageRating();
-        }
-        Map<String, Double> ratingMap = product.getRatingMap();
-        if (ratingMap != null && !ratingMap.isEmpty()) {
-            double total = 0;
-            int count = 0;
-            for (Double r : ratingMap.values()) {
-                if (r != null && !r.isNaN()) {
-                    total += r;
-                    count++;
-                }
-            }
-            if (count > 0) return total / count;
-        }
-        return null;
+        return product.getAverageRating();
     }
 
     private double sanitizePrice(double value) {

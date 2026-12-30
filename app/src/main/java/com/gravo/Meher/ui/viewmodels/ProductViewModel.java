@@ -68,11 +68,11 @@ public class ProductViewModel extends ViewModel {
         }
 
         quantityUpdating.setValue(true);
+        cartQuantity.setValue(newQuantity);
 
         repository.updateCartQuantity(productId, newQuantity, new ProductRepository.CartCallback() {
             @Override
             public void onSuccess() {
-                cartQuantity.postValue(newQuantity);
                 quantityUpdating.postValue(false);
             }
 
